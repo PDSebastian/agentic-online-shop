@@ -1,0 +1,5 @@
+**/target
+**/node_modules
+.git
+online-shop-client
+online-shop-api
