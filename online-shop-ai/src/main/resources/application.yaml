@@ -1,7 +1,31 @@
 spring:
   application:
     name: online-shop-ai
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5433/online_shop_ai}
+    username: ${DB_USERNAME:shop}
+    password: ${DB_PASSWORD:shop}
   ai:
+    anthropic:
+      api-key: ${ANTHROPIC_API_KEY:}
+      chat:
+        options:
+          model: ${ANTHROPIC_MODEL:claude-opus-5-5}
+          max-tokens: 1024
+          temperature: 0.0
+    embedding:
+      transformer:
+        onnx:
+          model-uri: https://huggingface.co/Xenova/multilingual-e5-small/resolve/main/onnx/model_quantized.onnx
+        tokenizer:
+          uri: https://huggingface.co/Xenova/multilingual-e5-small/resolve/main/tokenizer.json
+        cache:
+          directory: ${ONNX_CACHE_DIR:${user.home}/.cache/online-shop-onnx}
+    vectorstore:
+      pgvector:
+        initialize-schema: true
+        index-type: HNSW
+        distance-type: COSINE_DISTANCE
     mcp:
       server:
         name: online-shop
@@ -23,3 +47,9 @@ app:
   shop:
     api-url: ${SHOP_API_URL:http://localhost:8080}
   cors-allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173}
+  rag:
+    knowledge-dir: ${KNOWLEDGE_DIR:../online-shop-docs/knowledge}
+    index-on-startup: true
+    top-k: 4
+    similarity-threshold: 0.84
+    chunk-max-chars: 800
