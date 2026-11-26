@@ -1,0 +1,57 @@
+package ro.mycode.onlineshop.products.controller;
+
+import jakarta.validation.Valid;
+import java.net.URI;
+import java.util.List;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestController;
+import ro.mycode.onlineshop.products.dto.ProductRequest;
+import ro.mycode.onlineshop.products.dto.ProductResponse;
+import ro.mycode.onlineshop.products.service.ProductCommandService;
+import ro.mycode.onlineshop.products.service.ProductQueryService;
+
+@RestController
+@RequestMapping("/api/products")
+@RequiredArgsConstructor
+public class ProductController {
+
+    private final ProductQueryService productQueryService;
+    private final ProductCommandService productCommandService;
+
+    @GetMapping
+    public List<ProductResponse> findAll() {
+        return productQueryService.findAll();
+    }
+
+    @GetMapping("/{id}")
+    public ProductResponse findById(@PathVariable Long id) {
+        return productQueryService.findById(id);
+    }
+
+    @PostMapping
+    public ResponseEntity<ProductResponse> create(@Valid @RequestBody ProductRequest request) {
+        ProductResponse created = productCommandService.create(request);
+        return ResponseEntity.created(URI.create("/api/products/" + created.id())).body(created);
+    }
+
+    @PutMapping("/{id}")
+    public ProductResponse update(@PathVariable Long id, @Valid @RequestBody ProductRequest request) {
+        return productCommandService.update(id, request);
+    }
+
+    @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void delete(@PathVariable Long id) {
+        productCommandService.delete(id);
+    }
+}
