@@ -18,6 +18,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import ro.mycode.onlineshop.TestcontainersConfiguration;
+import ro.mycode.onlineshop.support.AuthSupport;
 import ro.mycode.onlineshop.categories.model.Category;
 import ro.mycode.onlineshop.categories.repository.CategoryRepository;
 import ro.mycode.onlineshop.products.model.Product;
@@ -31,6 +32,10 @@ class ProductIT {
     @Autowired
     private MockMvc mockMvc;
 
+    private AuthSupport auth;
+
+    private String adminToken;
+
     @Autowired
     private ProductRepository productRepository;
 
@@ -42,7 +47,9 @@ class ProductIT {
     private Category audio;
 
     @BeforeEach
-    void cleanDatabase() {
+    void cleanDatabase() throws Exception {
+        auth = new AuthSupport(mockMvc);
+        adminToken = AuthSupport.bearer(auth.adminToken());
         productRepository.deleteAll();
         categoryRepository.deleteAll();
         peripherals = categoryRepository.save(Category.builder().name("Peripherals").build());
@@ -52,7 +59,7 @@ class ProductIT {
     @Test
     void createPersistsProductAndReturns201() throws Exception {
         // Act
-        mockMvc.perform(post("/api/products").contentType(MediaType.APPLICATION_JSON).content(keyboardJson(peripherals.getId())))
+        mockMvc.perform(post("/api/products").header("Authorization", adminToken).contentType(MediaType.APPLICATION_JSON).content(keyboardJson(peripherals.getId())))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.id").isNumber())
                 .andExpect(jsonPath("$.createdAt").isNotEmpty())
@@ -68,7 +75,7 @@ class ProductIT {
     @Test
     void createReturns404WhenCategoryDoesNotExist() throws Exception {
         // Act + Assert
-        mockMvc.perform(post("/api/products").contentType(MediaType.APPLICATION_JSON).content(keyboardJson(999999L)))
+        mockMvc.perform(post("/api/products").header("Authorization", adminToken).contentType(MediaType.APPLICATION_JSON).content(keyboardJson(999999L)))
                 .andExpect(status().isNotFound());
         assertThat(productRepository.count()).isZero();
     }
@@ -79,7 +86,7 @@ class ProductIT {
         saveProduct("Mechanical Keyboard", "349.90", 12, peripherals);
 
         // Act + Assert
-        mockMvc.perform(post("/api/products").contentType(MediaType.APPLICATION_JSON).content(keyboardJson(peripherals.getId())))
+        mockMvc.perform(post("/api/products").header("Authorization", adminToken).contentType(MediaType.APPLICATION_JSON).content(keyboardJson(peripherals.getId())))
                 .andExpect(status().isConflict());
         assertThat(productRepository.count()).isEqualTo(1);
     }
@@ -161,7 +168,7 @@ class ProductIT {
 
         // Act
         mockMvc.perform(put("/api/products/" + mouse.getId())
-                        .contentType(MediaType.APPLICATION_JSON).content(updateJson))
+                        .header("Authorization", adminToken).contentType(MediaType.APPLICATION_JSON).content(updateJson))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.category.name").value("Audio"));
 
@@ -179,11 +186,40 @@ class ProductIT {
         Product mouse = saveProduct("Wireless Mouse", "129.00", 30, peripherals);
 
         // Act + Assert
-        mockMvc.perform(delete("/api/products/" + mouse.getId()))
+        mockMvc.perform(delete("/api/products/" + mouse.getId()).header("Authorization", adminToken))
                 .andExpect(status().isNoContent());
-        mockMvc.perform(delete("/api/products/" + mouse.getId()))
+        mockMvc.perform(delete("/api/products/" + mouse.getId()).header("Authorization", adminToken))
                 .andExpect(status().isNotFound());
         assertThat(productRepository.count()).isZero();
+    }
+
+    @Test
+    void writeReturns401WithoutToken() throws Exception {
+        // Act + Assert
+        mockMvc.perform(post("/api/products").contentType(MediaType.APPLICATION_JSON).content(keyboardJson(peripherals.getId())))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.status").value(401))
+                .andExpect(jsonPath("$.detail").isNotEmpty());
+    }
+
+    @Test
+    void writeReturns403ForCustomer() throws Exception {
+        // Arrange
+        String customerToken = AuthSupport.bearer(auth.registerCustomer());
+
+        // Act + Assert
+        mockMvc.perform(post("/api/products").header("Authorization", customerToken)
+                        .contentType(MediaType.APPLICATION_JSON).content(keyboardJson(peripherals.getId())))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.status").value(403))
+                .andExpect(jsonPath("$.detail").isNotEmpty());
+    }
+
+    @Test
+    void readIsPublic() throws Exception {
+        // Act + Assert
+        mockMvc.perform(get("/api/products"))
+                .andExpect(status().isOk());
     }
 
     private String keyboardJson(Long categoryId) {

@@ -18,6 +18,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import ro.mycode.onlineshop.TestcontainersConfiguration;
+import ro.mycode.onlineshop.support.AuthSupport;
 import ro.mycode.onlineshop.categories.model.Category;
 import ro.mycode.onlineshop.categories.repository.CategoryRepository;
 import ro.mycode.onlineshop.products.model.Product;
@@ -35,6 +36,10 @@ class CategoryIT {
     @Autowired
     private MockMvc mockMvc;
 
+    private AuthSupport auth;
+
+    private String adminToken;
+
     @Autowired
     private CategoryRepository categoryRepository;
 
@@ -42,7 +47,9 @@ class CategoryIT {
     private ProductRepository productRepository;
 
     @BeforeEach
-    void cleanDatabase() {
+    void cleanDatabase() throws Exception {
+        auth = new AuthSupport(mockMvc);
+        adminToken = AuthSupport.bearer(auth.adminToken());
         productRepository.deleteAll();
         categoryRepository.deleteAll();
     }
@@ -50,7 +57,7 @@ class CategoryIT {
     @Test
     void createPersistsCategoryAndReturns201() throws Exception {
         // Act
-        mockMvc.perform(post("/api/categories").contentType(MediaType.APPLICATION_JSON).content(PERIPHERALS_JSON))
+        mockMvc.perform(post("/api/categories").header("Authorization", adminToken).contentType(MediaType.APPLICATION_JSON).content(PERIPHERALS_JSON))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.id").isNumber());
 
@@ -64,7 +71,7 @@ class CategoryIT {
         categoryRepository.save(Category.builder().name("Peripherals").build());
 
         // Act + Assert
-        mockMvc.perform(post("/api/categories").contentType(MediaType.APPLICATION_JSON).content(PERIPHERALS_JSON))
+        mockMvc.perform(post("/api/categories").header("Authorization", adminToken).contentType(MediaType.APPLICATION_JSON).content(PERIPHERALS_JSON))
                 .andExpect(status().isConflict());
         assertThat(categoryRepository.count()).isEqualTo(1);
     }
@@ -89,7 +96,8 @@ class CategoryIT {
 
         // Act
         mockMvc.perform(put("/api/categories/" + category.getId())
-                        .contentType(MediaType.APPLICATION_JSON).content("{\"name\": \"Accessories\"}"))
+                        .header("Authorization", adminToken).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\": \"Accessories\"}"))
                 .andExpect(status().isOk());
 
         // Assert
@@ -104,7 +112,7 @@ class CategoryIT {
                 .name("Wireless Mouse").price(new BigDecimal("129.00")).stock(30).category(category).build());
 
         // Act + Assert
-        mockMvc.perform(delete("/api/categories/" + category.getId()))
+        mockMvc.perform(delete("/api/categories/" + category.getId()).header("Authorization", adminToken))
                 .andExpect(status().isConflict());
         assertThat(categoryRepository.count()).isEqualTo(1);
     }
@@ -115,9 +123,39 @@ class CategoryIT {
         Category category = categoryRepository.save(Category.builder().name("Peripherals").build());
 
         // Act + Assert
-        mockMvc.perform(delete("/api/categories/" + category.getId()))
+        mockMvc.perform(delete("/api/categories/" + category.getId()).header("Authorization", adminToken))
                 .andExpect(status().isNoContent());
-        mockMvc.perform(delete("/api/categories/" + category.getId()))
+        mockMvc.perform(delete("/api/categories/" + category.getId()).header("Authorization", adminToken))
                 .andExpect(status().isNotFound());
     }
+
+    @Test
+    void writeReturns401WithoutToken() throws Exception {
+        // Act + Assert
+        mockMvc.perform(post("/api/categories").contentType(MediaType.APPLICATION_JSON).content(PERIPHERALS_JSON))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.status").value(401))
+                .andExpect(jsonPath("$.detail").isNotEmpty());
+    }
+
+    @Test
+    void writeReturns403ForCustomer() throws Exception {
+        // Arrange
+        String customerToken = AuthSupport.bearer(auth.registerCustomer());
+
+        // Act + Assert
+        mockMvc.perform(post("/api/categories").header("Authorization", customerToken)
+                        .contentType(MediaType.APPLICATION_JSON).content(PERIPHERALS_JSON))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.status").value(403))
+                .andExpect(jsonPath("$.detail").isNotEmpty());
+    }
+
+    @Test
+    void readIsPublic() throws Exception {
+        // Act + Assert
+        mockMvc.perform(get("/api/categories"))
+                .andExpect(status().isOk());
+    }
+
 }
