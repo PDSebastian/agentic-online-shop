@@ -1,11 +1,13 @@
 package ro.mycode.onlineshop.ai.mcp;
 
 import java.util.List;
+import java.util.function.Supplier;
 import lombok.RequiredArgsConstructor;
 import org.springframework.ai.mcp.annotation.McpTool;
 import org.springframework.ai.mcp.annotation.McpToolParam;
 import org.springframework.stereotype.Component;
 import ro.mycode.onlineshop.ai.shop.ShopApiClient;
+import ro.mycode.onlineshop.ai.shop.ShopApiException;
 import ro.mycode.onlineshop.ai.shop.dto.CategoryResponse;
 import ro.mycode.onlineshop.ai.shop.dto.OrderResponse;
 import ro.mycode.onlineshop.ai.shop.dto.PageResponse;
@@ -25,7 +27,7 @@ public class ShopTools {
             @McpToolParam(description = "Text to look for in the product name; omit to list every product", required = false) String search,
             @McpToolParam(description = "Only products of this category id; omit for all categories", required = false) Long categoryId,
             @McpToolParam(description = "Zero-based page number; omit for the first page", required = false) Integer page) {
-        return shopApiClient.searchProducts(search, categoryId, page == null ? 0 : page);
+        return call(() -> shopApiClient.searchProducts(search, categoryId, page == null ? 0 : page));
     }
 
     @McpTool(name = "get_product",
@@ -33,21 +35,21 @@ public class ShopTools {
             annotations = @McpTool.McpAnnotations(readOnlyHint = true, destructiveHint = false, idempotentHint = true))
     public ProductResponse getProduct(
             @McpToolParam(description = "The product id", required = true) Long id) {
-        return shopApiClient.getProduct(id);
+        return call(() -> shopApiClient.getProduct(id));
     }
 
     @McpTool(name = "list_categories",
             description = "Lists all product categories with their ids, sorted by name. Use the ids to filter search_products.",
             annotations = @McpTool.McpAnnotations(readOnlyHint = true, destructiveHint = false, idempotentHint = true))
     public List<CategoryResponse> listCategories() {
-        return shopApiClient.listCategories();
+        return call(shopApiClient::listCategories);
     }
 
     @McpTool(name = "list_my_orders",
             description = "Lists the orders of the signed-in user, newest first, with status, total and items.",
             annotations = @McpTool.McpAnnotations(readOnlyHint = true, destructiveHint = false, idempotentHint = true))
     public List<OrderResponse> listMyOrders() {
-        return shopApiClient.listMyOrders();
+        return call(shopApiClient::listMyOrders);
     }
 
     @McpTool(name = "get_order",
@@ -55,6 +57,14 @@ public class ShopTools {
             annotations = @McpTool.McpAnnotations(readOnlyHint = true, destructiveHint = false, idempotentHint = true))
     public OrderResponse getOrder(
             @McpToolParam(description = "The order id", required = true) Long id) {
-        return shopApiClient.getOrder(id);
+        return call(() -> shopApiClient.getOrder(id));
+    }
+
+    private <T> T call(Supplier<T> request) {
+        try {
+            return request.get();
+        } catch (ShopApiException exception) {
+            throw new IllegalStateException("Shop API answered with status " + exception.getStatus(), exception);
+        }
     }
 }

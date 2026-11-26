@@ -58,8 +58,9 @@ class ShopToolsTest {
 
         // Act + Assert
         assertThatThrownBy(() -> shopTools.getProduct(99L))
-                .isInstanceOf(ShopApiException.class)
-                .hasMessage("Product with id 99 was not found");
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessage("Shop API answered with status 404")
+                .hasRootCauseMessage("Product with id 99 was not found");
     }
 
     @Test
@@ -93,7 +94,8 @@ class ShopToolsTest {
 
         // Act + Assert
         assertThatThrownBy(() -> shopTools.getOrder(8L))
-                .isInstanceOf(ShopApiException.class)
-                .hasMessage("Order with id 8 was not found");
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessage("Shop API answered with status 404")
+                .hasRootCauseMessage("Order with id 8 was not found");
     }
 }
