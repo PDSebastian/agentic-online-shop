@@ -131,6 +131,30 @@ class OrderControllerTest {
     }
 
     @Test
+    void adminSearchReturns400WithCleanMessageWhenStatusIsUnknown() throws Exception {
+        // Act + Assert
+        mockMvc.perform(get("/api/admin/orders").param("status", "BOGUS"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.status").value("Invalid value 'BOGUS'"));
+    }
+
+    @Test
+    void adminSearchReturns400WithCleanMessageWhenPageIsNotANumber() throws Exception {
+        // Act + Assert
+        mockMvc.perform(get("/api/admin/orders").param("page", "abc"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.page").value("Invalid value 'abc'"));
+    }
+
+    @Test
+    void getOrderReturns400WithCleanMessageWhenIdIsNotANumber() throws Exception {
+        // Act + Assert
+        mockMvc.perform(get("/api/orders/abc").principal(ANA))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.id").value("Invalid value 'abc'"));
+    }
+
+    @Test
     void updateStatusReturns200() throws Exception {
         // Arrange
         when(orderCommandService.updateStatus(3L, OrderStatus.PAID)).thenReturn(orderResponse(OrderStatus.PAID));
