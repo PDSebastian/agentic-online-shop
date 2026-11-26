@@ -107,6 +107,8 @@ OrderResponse      {id, status, total, createdAt, customerEmail, items: [OrderIt
 OrderItemResponse  {productId, productName, unitPrice, quantity, lineTotal}
 ```
 
+`productId` e `null` dacă produsul a fost șters între timp; numele și prețul rămân cele de la plasare.
+
 Plasarea comenzii, într-o singură tranzacție: scade stocul, copiază prețul și numele în `order_items`, golește coșul.
 
 Stări: `NEW → PAID → SHIPPED`; `NEW → CANCELLED` și `PAID → CANCELLED` readuc stocul. Orice altă tranziție → 409.

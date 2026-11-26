@@ -27,10 +27,14 @@ Verificare: http://localhost:5173 (client), http://localhost:8080/swagger-ui.htm
 ```bash
 cd online-shop-api && mvn verify
 cd online-shop-ai && mvn verify
-cd online-shop-client && npm ci && npm run build && npx playwright test
+cd online-shop-client && npm ci && npm run lint && npm run build && npx playwright test
 ```
 
-Testele de integrare (`*IT`) pornesc MySQL și pgvector în Docker, prin Testcontainers.
+Testele de integrare (`*IT`) pornesc MySQL și pgvector în Docker, prin Testcontainers. Playwright pornește clientul pe portul 5174, ca să nu se bată cu cel din compose.
+
+## Schema bazelor de date
+
+MySQL: doar prin migrările Flyway din `online-shop-api/src/main/resources/db/migration/` (Hibernate doar validează). Excepție: tabelul de vectori din pgvector îl creează Spring AI la pornire (`initialize-schema: true`), fiindcă forma lui ține de biblioteca de vector store, nu de domeniul magazinului.
 
 ## Serverul MCP în Claude Code
 

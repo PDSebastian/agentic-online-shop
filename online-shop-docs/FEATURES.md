@@ -58,6 +58,7 @@ Același tipar a doua oară, plus relație, filtre și paginare în repository.
 | documentele magazinului (`online-shop-docs/knowledge/`) | `acb4bea` |
 | indexare pgvector, căutare, răspuns prin Claude | `6a6fed6` |
 | imaginea Docker | `7494334` |
+| prefixele E5, documente de produs în română, răspuns în text simplu | `cb64cbc` |
 
 ## U1–U5 — clientul React
 
@@ -77,4 +78,7 @@ Fiecare ecran stă în `online-shop-client/src/features/<feature>/`, cu aceeași
 
 | Pas | Commit |
 |---|---|
-| compose cu tot sistemul | `a7810a6`, `76aed66` |
+| compose: mysql + api | `e80f3b0` |
+| variabilele de securitate și CORS pentru api | `a7810a6` |
+| compose: pgvector, ai, client | `76aed66` |
+| CI GitHub Actions (api, ai, client) | `ea861a9` |
