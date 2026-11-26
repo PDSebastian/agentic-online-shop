@@ -39,7 +39,7 @@ public class SecurityConfig {
                 .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)
                 .exceptionHandling(handling -> handling
                         .authenticationEntryPoint((request, response, exception) ->
-                                problemDetailWriter.write(response, HttpStatus.UNAUTHORIZED, "Missing or invalid token"))
+                                problemDetailWriter.write(response, HttpStatus.UNAUTHORIZED, "Authentication is required to access this resource"))
                         .accessDeniedHandler((request, response, exception) ->
                                 problemDetailWriter.write(response, HttpStatus.FORBIDDEN, "Access denied")))
                 .build();
@@ -48,7 +48,7 @@ public class SecurityConfig {
     @Bean
     CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration configuration = new CorsConfiguration();
-        configuration.setAllowedOrigins(properties.corsAllowedOrigins());
+        configuration.setAllowedOrigins(properties.cors().allowedOrigins());
         configuration.setAllowedMethods(List.of("GET", "POST", "DELETE", "OPTIONS"));
         configuration.setAllowedHeaders(List.of("*"));
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();

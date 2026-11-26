@@ -38,7 +38,7 @@ class ShopApiClientTest {
         client = new ShopApiClient(builder, new AppProperties(
                 new AppProperties.Jwt("0123456789abcdef0123456789abcdef"),
                 new AppProperties.Shop("http://shop"),
-                List.of("http://localhost:5173")),
+                new AppProperties.Cors(List.of("http://localhost:5173"))),
                 JsonMapper.builder().build());
     }
 

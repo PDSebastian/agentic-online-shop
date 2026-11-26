@@ -9,11 +9,14 @@ import org.springframework.validation.annotation.Validated;
 
 @Validated
 @ConfigurationProperties("app")
-public record AppProperties(@Valid Jwt jwt, @Valid Shop shop, List<String> corsAllowedOrigins) {
+public record AppProperties(@Valid Jwt jwt, @Valid Shop shop, Cors cors) {
 
     public record Jwt(@NotBlank @Size(min = 32) String secret) {
     }
 
     public record Shop(@NotBlank String apiUrl) {
+    }
+
+    public record Cors(List<String> allowedOrigins) {
     }
 }

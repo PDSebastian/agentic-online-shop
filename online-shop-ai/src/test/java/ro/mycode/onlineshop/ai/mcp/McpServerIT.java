@@ -82,7 +82,7 @@ class McpServerIT {
 
         // Assert
         assertThat(response.getStatusCode().value()).isEqualTo(401);
-        assertThat(response.getBody()).contains("\"status\":401").contains("Missing or invalid token");
+        assertThat(response.getBody()).contains("\"status\":401").contains("Authentication is required to access this resource");
     }
 
     @Test
@@ -145,7 +145,8 @@ class McpServerIT {
         ResponseEntity<String> response = post(token, session, call);
 
         // Assert
-        assertThat(response.getBody()).contains("\"isError\":true").contains("Order with id 9 was not found");
+        assertThat(errorText(response.getBody()))
+                .isEqualTo("Shop API answered with status 404" + System.lineSeparator() + "Order with id 9 was not found");
     }
 
     private String openSession(String token) {
@@ -153,6 +154,14 @@ class McpServerIT {
         String session = initialized.getHeaders().getFirst("Mcp-Session-Id");
         post(token, session, INITIALIZED);
         return session;
+    }
+
+    private String errorText(String body) {
+        String json = body.lines().filter(line -> line.startsWith("data:")).map(line -> line.substring(5).trim())
+                .findFirst().orElse(body);
+        JsonNode result = jsonMapper.readTree(json).path("result");
+        assertThat(result.path("isError").asBoolean()).isTrue();
+        return result.path("content").path(0).path("text").asText();
     }
 
     private List<String> toolNames(String body) {
