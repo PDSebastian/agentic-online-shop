@@ -1,0 +1,80 @@
+# online-shop — features
+
+Fiecare feature are commit-urile lui, în ordinea în care s-a construit: `git show <hash>` arată exact ce s-a scris.
+
+## F1 — `Product` CRUD
+
+Tiparul de endpoint de la A la Z, pe un singur domeniu.
+
+| Pas | Commit |
+|---|---|
+| migrare Flyway, entitate, repository | `dba80c1` |
+| servicii command / query + teste unit | `7d8ddc7` |
+| controller + `GlobalExceptionHandler` (`ProblemDetail`) + teste `@WebMvcTest` | `3be7d84` |
+| teste de integrare pe MySQL din Testcontainers | `382220a` |
+
+Fișiere: `online-shop-api/src/main/java/ro/mycode/onlineshop/products/`, `system/`, `db/migration/V1__create_products.sql`.
+
+## F2 — `Category` + căutare paginată
+
+Același tipar a doua oară, plus relație, filtre și paginare în repository.
+
+| Pas | Commit |
+|---|---|
+| migrare, servicii, căutare paginată pe produse | `af120a9` |
+| controller | `fa2861d` |
+| teste de integrare | `c91fe80` |
+
+## F3 — login și permisiuni
+
+| Pas | Commit |
+|---|---|
+| utilizatori, roluri, permisiuni, `GET /api/users/me` | `deff11d` |
+| filtru JWT, securitate stateless, CORS, admin inițial | `6834631` |
+| register și login | `6a006ae` |
+| teste de integrare cu login real (401 / 403 / 201) | `74f6ad7` |
+
+## F4 — coș și comenzi
+
+| Pas | Commit |
+|---|---|
+| coș | `beb30ce` |
+| plasare comandă (tranzacție, stoc), stări, listare admin | `6cf0417` |
+| catalog de pornire (V5) | `2f39179` |
+| teste de integrare pe fluxul complet | `a1bb017` |
+
+## F5 — server MCP (`online-shop-ai`)
+
+| Pas | Commit |
+|---|---|
+| serviciul nou, securitate JWT comună cu API-ul | `ff624bb` |
+| clientul HTTP spre API | `4d0d973` |
+| uneltele MCP | `661d300` |
+
+## F6 — asistent RAG (`online-shop-ai`)
+
+| Pas | Commit |
+|---|---|
+| documentele magazinului (`online-shop-docs/knowledge/`) | `acb4bea` |
+| indexare pgvector, căutare, răspuns prin Claude | `6a6fed6` |
+| imaginea Docker | `7494334` |
+
+## U1–U5 — clientul React
+
+Fiecare ecran stă în `online-shop-client/src/features/<feature>/`, cu aceeași formă: `types.ts` · `api.ts` · pagini.
+
+| Ecran | Commit |
+|---|---|
+| schelet, `lib/api.ts`, componentele shadcn | `8591f0b` |
+| U3 login + register, layout | `be401a0` |
+| U1 catalog + U2 formular produs | `412666b` |
+| U4 coș + comenzi | `8f52d61` |
+| U5 asistent | `55a1d57` |
+| teste Playwright | `1a2a039` |
+| imaginea nginx | `c7fc797` |
+
+## Ops
+
+| Pas | Commit |
+|---|---|
+| compose cu tot sistemul | `a7810a6`, `76aed66` |
