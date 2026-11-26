@@ -82,3 +82,14 @@ Fiecare ecran stă în `online-shop-client/src/features/<feature>/`, cu aceeași
 | variabilele de securitate și CORS pentru api | `a7810a6` |
 | compose: pgvector, ai, client | `76aed66` |
 | CI GitHub Actions (api, ai, client) | `ea861a9` |
+
+## Reparații după verificarea cap-coadă
+
+| Ce | Commit |
+|---|---|
+| secretele JWT și admin doar din env, fără valori implicite | `9642335` |
+| fără utilizatorul generat de Spring Security în ambele servicii | `0dabc49` |
+| erorile uneltelor MCP raportate o singură dată | `c5666c0` |
+| aceeași cheie CORS și același mesaj 401 în ambele servicii | `4fca0eb` |
+| 400 curat la parametri invalizi | `d652ede` |
+| clientul: produse șterse în comenzi, Playwright pe portul lui | `42abb06` |
