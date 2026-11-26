@@ -35,5 +35,56 @@ services:
       mysql:
         condition: service_healthy
 
+  pgvector:
+    image: pgvector/pgvector:pg17
+    environment:
+      POSTGRES_DB: online_shop_ai
+      POSTGRES_USER: ${AI_DB_USERNAME}
+      POSTGRES_PASSWORD: ${AI_DB_PASSWORD}
+    ports:
+      - "5433:5432"
+    volumes:
+      - pgvector-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${AI_DB_USERNAME} -d online_shop_ai"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  ai:
+    build:
+      context: ..
+      dockerfile: online-shop-ai/Dockerfile
+    environment:
+      DB_URL: jdbc:postgresql://pgvector:5432/online_shop_ai
+      DB_USERNAME: ${AI_DB_USERNAME}
+      DB_PASSWORD: ${AI_DB_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET}
+      SHOP_API_URL: http://api:8080
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      ANTHROPIC_MODEL: ${ANTHROPIC_MODEL:-claude-opus-5-5}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS}
+    ports:
+      - "8081:8081"
+    volumes:
+      - onnx-cache:/app/onnx-cache
+    depends_on:
+      pgvector:
+        condition: service_healthy
+
+  client:
+    build:
+      context: ../online-shop-client
+      args:
+        VITE_API_URL: http://localhost:8080
+        VITE_AI_URL: http://localhost:8081
+    ports:
+      - "5173:80"
+    depends_on:
+      - api
+      - ai
+
 volumes:
   mysql-data:
+  pgvector-data:
+  onnx-cache:
