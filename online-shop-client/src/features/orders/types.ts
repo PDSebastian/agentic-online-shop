@@ -1,5 +1,5 @@
 export interface OrderItem {
-  productId: number
+  productId: number | null
   productName: string
   unitPrice: number
   quantity: number

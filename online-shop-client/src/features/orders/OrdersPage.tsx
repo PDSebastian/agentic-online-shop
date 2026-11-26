@@ -53,7 +53,7 @@ export function OrdersPage() {
           <CardContent>
             <ul className="flex flex-col gap-1 text-sm">
               {order.items.map((item) => (
-                <li key={item.productId} className="flex justify-between gap-2">
+                <li key={`${item.productName}-${item.unitPrice}`} className="flex justify-between gap-2">
                   <span>
                     {item.productName} × {item.quantity}
                   </span>
