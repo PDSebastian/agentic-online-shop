@@ -23,7 +23,7 @@ public class SearchService {
 
     public List<Passage> search(String question) {
         SearchRequest request = SearchRequest.builder()
-                .query(question)
+                .query(Embeddings.QUERY_PREFIX + question)
                 .topK(topK)
                 .similarityThreshold(similarityThreshold)
                 .build();
@@ -32,6 +32,6 @@ public class SearchService {
 
     private Passage toPassage(Document document) {
         String title = String.valueOf(document.getMetadata().get(Chunker.TITLE));
-        return new Passage(title, document.getText(), document.getScore());
+        return new Passage(title, document.getText().substring(Embeddings.PASSAGE_PREFIX.length()), document.getScore());
     }
 }

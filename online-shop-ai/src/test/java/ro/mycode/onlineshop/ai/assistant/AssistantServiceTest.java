@@ -62,6 +62,24 @@ class AssistantServiceTest {
     }
 
     @Test
+    void systemPromptAsksForPlainTextWithNumberedCitations() {
+        // Arrange
+        when(searchService.search("Cât costă livrarea?")).thenReturn(List.of(new Passage("Politica de livrare", "15 lei", 0.9)));
+        when(chatModel.call(any(Prompt.class))).thenReturn(chatResponse("15 lei [1]."));
+
+        // Act
+        assistantService.ask("Cât costă livrarea?");
+
+        // Assert
+        ArgumentCaptor<Prompt> prompt = ArgumentCaptor.forClass(Prompt.class);
+        verify(chatModel).call(prompt.capture());
+        assertThat(prompt.getValue().getSystemMessage().getText())
+                .contains("plain text only: no Markdown")
+                .contains("as [1], [2]");
+        assertThat(prompt.getValue().getUserMessage().getText()).contains("[1] Politica de livrare");
+    }
+
+    @Test
     void withoutPassagesTheModelIsNotCalled() {
         // Arrange
         when(searchService.search("Care e capitala Franței?")).thenReturn(List.of());

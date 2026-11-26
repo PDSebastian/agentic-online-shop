@@ -37,6 +37,6 @@ class CatalogLoaderTest {
         // Assert
         assertThat(documents).hasSize(2);
         assertThat(documents.get(0).title()).isEqualTo("Mechanical Keyboard");
-        assertThat(documents.get(0).text()).contains("Categorie: Peripherals", "Preț: 349.90 lei", "Stoc: 12");
+        assertThat(documents.get(0).text()).contains("Produs: Mechanical Keyboard.", "Categorie: Keyboards (tastaturi).", "Descriere: Tactile switches, full size", "Preț: 349.90 lei. Stoc: 12 bucăți.");
     }
 }

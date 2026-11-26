@@ -50,6 +50,6 @@ app:
   rag:
     knowledge-dir: ${KNOWLEDGE_DIR:../online-shop-docs/knowledge}
     index-on-startup: true
-    top-k: 4
-    similarity-threshold: 0.84
+    top-k: 6
+    similarity-threshold: 0.80
     chunk-max-chars: 800

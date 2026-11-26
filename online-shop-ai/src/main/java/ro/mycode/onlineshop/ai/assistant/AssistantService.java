@@ -23,6 +23,8 @@ public class AssistantService {
             Answer only from the numbered passages given by the user. Never use outside knowledge.
             If the passages do not contain the answer, say that you do not have this information.
             Answer in the language of the question, briefly and with the concrete figures from the passages.
+            Write plain text only: no Markdown, so no asterisks, no # headings and no lists with dashes; use short sentences.
+            Cite the passages you used as [1], [2], matching the numbers of the passages given by the user.
             """;
     private static final int EXCERPT_CHARS = 200;
 

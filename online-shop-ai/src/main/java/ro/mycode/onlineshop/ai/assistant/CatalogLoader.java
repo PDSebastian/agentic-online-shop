@@ -2,6 +2,7 @@ package ro.mycode.onlineshop.ai.assistant;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import ro.mycode.onlineshop.ai.assistant.dto.SourceDocument;
@@ -14,6 +15,13 @@ import ro.mycode.onlineshop.ai.shop.dto.ProductResponse;
 public class CatalogLoader {
 
     public static final String KIND = "catalog";
+
+    private static final Map<String, String> CATEGORY_TRANSLATIONS = Map.of(
+            "Keyboards", "tastaturi",
+            "Mice", "mouse-uri",
+            "Monitors", "monitoare",
+            "Audio", "căști și boxe",
+            "Storage", "stocare, SSD și hard disk-uri");
 
     private final ShopApiClient shopApiClient;
 
@@ -29,8 +37,12 @@ public class CatalogLoader {
     }
 
     private SourceDocument toDocument(ProductResponse product) {
-        String text = "# %s\n\nCategorie: %s\n\n%s\n\nPreț: %s lei. Stoc: %d bucăți."
-                .formatted(product.name(), product.category().name(), product.description(), product.price(), product.stock());
+        String category = product.category().name();
+        String text = "Produs: %s.\nCategorie: %s (%s).\n".formatted(product.name(), category, CATEGORY_TRANSLATIONS.getOrDefault(category, category));
+        if (product.description() != null && !product.description().isBlank()) {
+            text += "Descriere: %s\n".formatted(product.description());
+        }
+        text += "Preț: %s lei. Stoc: %d bucăți.".formatted(product.price(), product.stock());
         return new SourceDocument(KIND, product.name(), text);
     }
 }

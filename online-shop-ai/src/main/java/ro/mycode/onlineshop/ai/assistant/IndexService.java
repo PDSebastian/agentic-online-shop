@@ -37,7 +37,10 @@ public class IndexService {
     }
 
     private IndexResponse replaceAll(List<SourceDocument> documents) {
-        List<Document> chunks = documents.stream().flatMap(document -> chunker.split(document).stream()).toList();
+        List<Document> chunks = documents.stream()
+                .flatMap(document -> chunker.split(document).stream())
+                .map(chunk -> new Document(Embeddings.PASSAGE_PREFIX + chunk.getText(), chunk.getMetadata()))
+                .toList();
         vectorStore.delete(ALL_CHUNKS);
         for (int start = 0; start < chunks.size(); start += BATCH_SIZE) {
             vectorStore.add(chunks.subList(start, Math.min(start + BATCH_SIZE, chunks.size())));

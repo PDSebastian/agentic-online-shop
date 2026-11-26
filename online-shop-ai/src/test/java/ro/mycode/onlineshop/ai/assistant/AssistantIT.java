@@ -92,6 +92,40 @@ class AssistantIT {
     }
 
     @Test
+    void englishCatalogIsFoundWithRomanianQuestions() {
+        // Arrange
+        when(shopApiClient.searchProducts(null, null, 0)).thenReturn(new PageResponse<>(
+                List.of(ShopFixtures.keyboard(), ShopFixtures.wirelessMouse(), ShopFixtures.monitor4k(), ShopFixtures.headphones()),
+                0, 12, 4, 1));
+        indexService.reindexAll();
+
+        // Act
+        List<Passage> keyboards = searchService.search("Ce tastaturi mecanice aveți și cât costă?");
+        List<Passage> mice = searchService.search("Aveți mouse fără fir?");
+        List<Passage> monitors = searchService.search("Caut un monitor 4K");
+
+        // Assert
+        assertThat(keyboards).extracting(Passage::title).contains("Mechanical Keyboard");
+        assertThat(keyboards).anySatisfy(passage -> assertThat(passage.text()).contains("Preț: 349.90 lei"));
+        assertThat(mice).extracting(Passage::title).contains("Wireless Mouse");
+        assertThat(monitors).extracting(Passage::title).contains("27 inch 4K Monitor");
+    }
+
+    @Test
+    void unrelatedQuestionFindsNothingEvenWithCatalogIndexed() {
+        // Arrange
+        when(shopApiClient.searchProducts(null, null, 0)).thenReturn(new PageResponse<>(
+                List.of(ShopFixtures.keyboard(), ShopFixtures.wirelessMouse()), 0, 12, 2, 1));
+        indexService.reindexAll();
+
+        // Act
+        List<Passage> passages = searchService.search("Cum gătesc paste carbonara?");
+
+        // Assert
+        assertThat(passages).isEmpty();
+    }
+
+    @Test
     void askWithoutTokenIsUnauthorized() throws Exception {
         // Act + Assert
         mockMvc.perform(post("/api/assistant/ask").contentType(MediaType.APPLICATION_JSON)
