@@ -15,6 +15,9 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import ro.mycode.onlineshop.categories.CategoryFixtures;
+import ro.mycode.onlineshop.categories.exceptions.CategoryNotFoundException;
+import ro.mycode.onlineshop.categories.repository.CategoryRepository;
 import ro.mycode.onlineshop.products.ProductFixtures;
 import ro.mycode.onlineshop.products.dto.ProductRequest;
 import ro.mycode.onlineshop.products.dto.ProductResponse;
@@ -29,6 +32,9 @@ class ProductCommandServiceTest {
     @Mock
     private ProductRepository productRepository;
 
+    @Mock
+    private CategoryRepository categoryRepository;
+
     @InjectMocks
     private ProductCommandServiceImpl productCommandService;
 
@@ -36,6 +42,7 @@ class ProductCommandServiceTest {
     void createSavesProductWhenNameIsFree() {
         // Arrange
         when(productRepository.existsByName("Mechanical Keyboard")).thenReturn(false);
+        when(categoryRepository.findById(1L)).thenReturn(Optional.of(CategoryFixtures.peripherals(1L)));
         when(productRepository.save(any(Product.class))).thenReturn(ProductFixtures.keyboard(1L));
 
         // Act
@@ -60,9 +67,10 @@ class ProductCommandServiceTest {
     @Test
     void updateCopiesRequestFieldsOntoExistingProduct() {
         // Arrange
-        ProductRequest request = new ProductRequest("Compact Keyboard", "75% layout", new BigDecimal("299.00"), 5);
+        ProductRequest request = new ProductRequest("Compact Keyboard", "75% layout", new BigDecimal("299.00"), 5, 1L);
         when(productRepository.findById(1L)).thenReturn(Optional.of(ProductFixtures.keyboard(1L)));
         when(productRepository.existsByNameAndIdNot("Compact Keyboard", 1L)).thenReturn(false);
+        when(categoryRepository.findById(1L)).thenReturn(Optional.of(CategoryFixtures.peripherals(1L)));
         when(productRepository.save(any(Product.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         // Act
@@ -75,6 +83,33 @@ class ProductCommandServiceTest {
         assertThat(saved.getValue().getDescription()).isEqualTo("75% layout");
         assertThat(saved.getValue().getPrice()).isEqualByComparingTo("299.00");
         assertThat(saved.getValue().getStock()).isEqualTo(5);
+        assertThat(saved.getValue().getCategory().getId()).isEqualTo(1L);
+    }
+
+    @Test
+    void createThrowsWhenCategoryIsMissing() {
+        // Arrange
+        when(productRepository.existsByName("Mechanical Keyboard")).thenReturn(false);
+        when(categoryRepository.findById(1L)).thenReturn(Optional.empty());
+
+        // Act + Assert
+        assertThatThrownBy(() -> productCommandService.create(ProductFixtures.keyboardRequest()))
+                .isInstanceOf(CategoryNotFoundException.class)
+                .hasMessage("Category with id 1 was not found");
+        verify(productRepository, never()).save(any(Product.class));
+    }
+
+    @Test
+    void updateThrowsWhenCategoryIsMissing() {
+        // Arrange
+        when(productRepository.findById(1L)).thenReturn(Optional.of(ProductFixtures.keyboard(1L)));
+        when(productRepository.existsByNameAndIdNot("Mechanical Keyboard", 1L)).thenReturn(false);
+        when(categoryRepository.findById(1L)).thenReturn(Optional.empty());
+
+        // Act + Assert
+        assertThatThrownBy(() -> productCommandService.update(1L, ProductFixtures.keyboardRequest()))
+                .isInstanceOf(CategoryNotFoundException.class);
+        verify(productRepository, never()).save(any(Product.class));
     }
 
     @Test

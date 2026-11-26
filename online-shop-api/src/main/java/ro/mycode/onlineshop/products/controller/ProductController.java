@@ -2,7 +2,6 @@ package ro.mycode.onlineshop.products.controller;
 
 import jakarta.validation.Valid;
 import java.net.URI;
-import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -17,8 +16,10 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import ro.mycode.onlineshop.products.dto.ProductRequest;
 import ro.mycode.onlineshop.products.dto.ProductResponse;
+import ro.mycode.onlineshop.products.dto.ProductSearchRequest;
 import ro.mycode.onlineshop.products.service.ProductCommandService;
 import ro.mycode.onlineshop.products.service.ProductQueryService;
+import ro.mycode.onlineshop.system.PageResponse;
 
 @RestController
 @RequestMapping("/api/products")
@@ -29,8 +30,8 @@ public class ProductController {
     private final ProductCommandService productCommandService;
 
     @GetMapping
-    public List<ProductResponse> findAll() {
-        return productQueryService.findAll();
+    public PageResponse<ProductResponse> search(@Valid ProductSearchRequest request) {
+        return productQueryService.search(request);
     }
 
     @GetMapping("/{id}")

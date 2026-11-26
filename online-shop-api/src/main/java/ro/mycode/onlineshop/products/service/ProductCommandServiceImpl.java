@@ -3,6 +3,9 @@ package ro.mycode.onlineshop.products.service;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import ro.mycode.onlineshop.categories.exceptions.CategoryNotFoundException;
+import ro.mycode.onlineshop.categories.model.Category;
+import ro.mycode.onlineshop.categories.repository.CategoryRepository;
 import ro.mycode.onlineshop.products.dto.ProductRequest;
 import ro.mycode.onlineshop.products.dto.ProductResponse;
 import ro.mycode.onlineshop.products.exceptions.ProductAlreadyExistsException;
@@ -17,13 +20,15 @@ import ro.mycode.onlineshop.products.repository.ProductRepository;
 public class ProductCommandServiceImpl implements ProductCommandService {
 
     private final ProductRepository productRepository;
+    private final CategoryRepository categoryRepository;
 
     @Override
     public ProductResponse create(ProductRequest request) {
         if (productRepository.existsByName(request.name())) {
             throw new ProductAlreadyExistsException(request.name());
         }
-        Product saved = productRepository.save(ProductMapper.toEntity(request));
+        Category category = findCategory(request.categoryId());
+        Product saved = productRepository.save(ProductMapper.toEntity(request, category));
         return ProductMapper.toResponse(saved);
     }
 
@@ -34,7 +39,8 @@ public class ProductCommandServiceImpl implements ProductCommandService {
         if (productRepository.existsByNameAndIdNot(request.name(), id)) {
             throw new ProductAlreadyExistsException(request.name());
         }
-        ProductMapper.copyToEntity(request, product);
+        Category category = findCategory(request.categoryId());
+        ProductMapper.copyToEntity(request, category, product);
         return ProductMapper.toResponse(productRepository.save(product));
     }
 
@@ -43,5 +49,10 @@ public class ProductCommandServiceImpl implements ProductCommandService {
         Product product = productRepository.findById(id)
                 .orElseThrow(() -> new ProductNotFoundException(id));
         productRepository.delete(product);
+    }
+
+    private Category findCategory(Long categoryId) {
+        return categoryRepository.findById(categoryId)
+                .orElseThrow(() -> new CategoryNotFoundException(categoryId));
     }
 }

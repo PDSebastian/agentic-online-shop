@@ -1,11 +1,12 @@
 package ro.mycode.onlineshop.products.service;
 
-import java.util.List;
 import ro.mycode.onlineshop.products.dto.ProductResponse;
+import ro.mycode.onlineshop.products.dto.ProductSearchRequest;
+import ro.mycode.onlineshop.system.PageResponse;
 
 public interface ProductQueryService {
 
-    List<ProductResponse> findAll();
+    PageResponse<ProductResponse> search(ProductSearchRequest request);
 
     ProductResponse findById(Long id);
 }

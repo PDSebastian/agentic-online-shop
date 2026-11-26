@@ -2,6 +2,7 @@ package ro.mycode.onlineshop.products.dto;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import ro.mycode.onlineshop.categories.dto.CategoryResponse;
 
 public record ProductResponse(
         Long id,
@@ -9,5 +10,6 @@ public record ProductResponse(
         String description,
         BigDecimal price,
         Integer stock,
-        Instant createdAt) {
+        Instant createdAt,
+        CategoryResponse category) {
 }

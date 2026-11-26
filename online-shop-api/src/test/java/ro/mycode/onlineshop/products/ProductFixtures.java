@@ -2,6 +2,7 @@ package ro.mycode.onlineshop.products;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import ro.mycode.onlineshop.categories.CategoryFixtures;
 import ro.mycode.onlineshop.products.dto.ProductRequest;
 import ro.mycode.onlineshop.products.dto.ProductResponse;
 import ro.mycode.onlineshop.products.model.Product;
@@ -14,7 +15,7 @@ public final class ProductFixtures {
     }
 
     public static ProductRequest keyboardRequest() {
-        return new ProductRequest("Mechanical Keyboard", "Hot-swappable switches", new BigDecimal("349.90"), 12);
+        return new ProductRequest("Mechanical Keyboard", "Hot-swappable switches", new BigDecimal("349.90"), 12, 1L);
     }
 
     public static Product keyboard(Long id) {
@@ -25,6 +26,7 @@ public final class ProductFixtures {
                 .price(new BigDecimal("349.90"))
                 .stock(12)
                 .createdAt(CREATED_AT)
+                .category(CategoryFixtures.peripherals(1L))
                 .build();
     }
 
@@ -36,11 +38,12 @@ public final class ProductFixtures {
                 .price(new BigDecimal("129.00"))
                 .stock(30)
                 .createdAt(CREATED_AT)
+                .category(CategoryFixtures.peripherals(1L))
                 .build();
     }
 
     public static ProductResponse keyboardResponse(Long id) {
         return new ProductResponse(id, "Mechanical Keyboard", "Hot-swappable switches",
-                new BigDecimal("349.90"), 12, CREATED_AT);
+                new BigDecimal("349.90"), 12, CREATED_AT, CategoryFixtures.peripheralsResponse(1L));
     }
 }
