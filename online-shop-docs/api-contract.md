@@ -33,6 +33,8 @@ AuthResponse  {token, user: UserResponse}
 UserResponse  {id, email, fullName, role, authorities: [string]}
 ```
 
+Tokenul: HS256, semnat cu `JWT_SECRET` (text simplu, minimum 32 de caractere, cheia = octeții UTF-8). Claim-uri: `sub` = email, `role`, `authorities` = listă de permisiuni, `exp`. `online-shop-ai` validează același token cu același secret.
+
 `register` creează mereu `CUSTOMER`. Email deja folosit → 409. Parola: minimum 8 caractere.
 
 | Rol | Permisiuni |
@@ -116,4 +118,4 @@ Stări: `NEW → PAID → SHIPPED`; `NEW → CANCELLED` și `PAID → CANCELLED`
 | `POST /api/assistant/ask` | autentificat (același token) | `{question}` | 200 `{answer, sources: [{title, excerpt}]}` |
 | `POST /api/assistant/index` | `PRODUCT_WRITE` | — | 200 `{documents, chunks}` |
 
-Serverul MCP: `POST /mcp` (Streamable HTTP).
+Serverul MCP: `POST /mcp` (Streamable HTTP), cu același token în `Authorization`. Uneltele de catalog merg pentru oricine e autentificat; uneltele de comenzi cheamă API-ul cu tokenul apelantului, deci văd doar ce are el voie.
