@@ -20,7 +20,7 @@ docker compose up -d --build
 
 Înlocuiești valorile `<…>` din `.env` înainte de pornire. `ANTHROPIC_API_KEY` poate rămâne goală: magazinul și serverul MCP merg, doar asistentul răspunde cu 503.
 
-Verificare: http://localhost:5173 (client), http://localhost:8080/swagger-ui.html (API), http://localhost:8081/actuator/health (AI). Adminul e cel din `ADMIN_EMAIL` / `ADMIN_PASSWORD`.
+Verificare: http://localhost:5173 (client), http://localhost:8080/swagger-ui.html (API; documentul exportat stă în `online-shop-docs/openapi.yaml`), http://localhost:8081/actuator/health (AI). Adminul e cel din `ADMIN_EMAIL` / `ADMIN_PASSWORD`.
 
 ## Testele
 

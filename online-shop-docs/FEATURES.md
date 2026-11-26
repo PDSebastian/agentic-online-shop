@@ -93,3 +93,5 @@ Fiecare ecran stă în `online-shop-client/src/features/<feature>/`, cu aceeași
 | aceeași cheie CORS și același mesaj 401 în ambele servicii | `4fca0eb` |
 | 400 curat la parametri invalizi | `d652ede` |
 | clientul: produse șterse în comenzi, Playwright pe portul lui | `42abb06` |
+| documentul OpenAPI (titlu, versiune, Bearer) + exportul YAML public | `dbbb2ae` |
+| `online-shop-docs/openapi.yaml` exportat din API | `eefeb90` |
