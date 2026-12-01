@@ -274,6 +274,41 @@ cd online-shop-client-vue && npm ci && npm run lint && npm test && npm run build
 
 Testele de integrare (`*IT`) pornesc MySQL, pgvector și Keycloak (cu realm-ul de test din `src/test/resources/keycloak/`) în Docker, prin Testcontainers; tokenurile sunt reale, luate de la Keycloak. Playwright pornește fiecare client pe un port de test propriu (React 5178, Angular 4201, Vue 5176), cu API-ul mock-uit.
 
+## Testele cap-coadă (`online-shop-e2e`)
+
+Suita `online-shop-e2e/` (Playwright + TypeScript, proiect Node separat) rulează pe stiva reală, cu Keycloak real, nu cu autentificarea de test și nu cu API mock-uit: stiva locală de pe `http://localhost` sau un server cu HTTPS. Ținta se dă prin variabile de mediu (sau într-un `.env` local, din `.env.example`, ignorat de git):
+
+| Variabilă | Implicit | Ce e |
+|---|---|---|
+| `SHOP_URL` | `http://localhost` | backend, Keycloak, Swagger, Grafana, MCP |
+| `REACT_URL`, `ANGULAR_URL`, `VUE_URL` | `http://localhost:5173`, `:4200`, `:5174` | cei trei clienți |
+| `ADMIN_EMAIL`, `ADMIN_PASSWORD` | fără (obligatorii) | un cont `ADMIN` din realm (`create-admin.sh`) |
+| `ASSISTANT` | `off` | `off`: UI-ul arată un mesaj lizibil (răspunsul 503 e simulat în browser, fără apel plătit); `real`: o întrebare pe client, apel plătit |
+| `WORKERS`, `INSECURE_TLS` | `2`, – | procese paralele; `INSECURE_TLS=1` pentru certificate de probă (`CERTBOT_STAGING=1`) |
+
+Proiectele Playwright: `react`, `angular`, `vue` (aceleași 20 de teste de client pe cele trei adrese: catalog, cont nou, login, reload, logout, eșec la schimbul codului, coș și comandă, 409, `/forbidden`, CRUD de admin, asistent), `ui` (Swagger, Grafana cu Loki și Tempo, cookie-uri) și `api` (fără browser: MCP, reguli de acces, expunere). Fiecare client de test are contul lui (`e2e-<timestamp>-…@example.com`, înregistrat prin pagina Keycloak), produsele sunt `e2e-…` și se șterg la final; testele doar-https se sar pe `http://localhost`, cu motivul afișat la sfârșitul rulării. Fiecare test de browser pică la orice eroare de consolă, cerere eșuată, cerere către alt port sau origine și conținut mixt.
+
+```bash
+cd online-shop-e2e && npm ci
+export ADMIN_EMAIL=<email-admin> ADMIN_PASSWORD=<parola-admin>
+npm test                # toate proiectele
+npm run test:clients    # react + angular + vue
+npm run test:api        # fără browser
+npm run report          # raportul HTML (reports/html)
+```
+
+Pe serverul public (cele patru hosturi sslip.io, înregistrarea de conturi trebuie să fie deschisă în realm; `ASSISTANT=off` nu costă nimic):
+
+```bash
+cd online-shop-e2e
+IP=13-63-154-151
+SHOP_URL=https://shop.$IP.sslip.io REACT_URL=https://react.$IP.sslip.io \
+ANGULAR_URL=https://angular.$IP.sslip.io VUE_URL=https://vue.$IP.sslip.io \
+ADMIN_EMAIL=<email-admin> ADMIN_PASSWORD=<parola-admin> ASSISTANT=off npm test
+```
+
+Pe stiva locală, într-un proiect compose separat de cel de lucru: `cp -R online-shop-ops /tmp/ops-e2e && cd /tmp/ops-e2e && rm -f .env && bash init-env.sh`, apoi `docker compose -p online-shop-e2e up -d --wait` și `COMPOSE_PROJECT_NAME=online-shop-e2e bash create-admin.sh <email> <parola> "<nume>"` (fără variabilă, scriptul ar lucra pe proiectul `online-shop`); la final `docker compose --profile tools -p online-shop-e2e down -v`. Conturile `e2e-…` rămân în Keycloak (nu există ștergere fără contul master); traseele și rapoartele (`reports/`, ignorate de git) pot conține parola adminului tastată în formularul Keycloak, deci nu se partajează.
+
 ## Schema bazelor de date
 
 MySQL: doar prin migrările Flyway din `online-shop-api/src/main/resources/db/migration/` (Hibernate doar validează). Excepție: tabelul de vectori din pgvector îl creează Spring AI la pornire (`initialize-schema: true`), fiindcă forma lui ține de biblioteca de vector store, nu de domeniul magazinului.

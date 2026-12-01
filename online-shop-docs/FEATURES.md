@@ -235,3 +235,11 @@ Metrici, trace-uri și loguri într-un singur Grafana, cu login prin Keycloak.
 - antete: `curl -sI https://react.… | grep -iE '^(strict-transport|x-frame|x-content-type|referrer)'` → fiecare antet o singură dată (la fel pe `angular.`, `vue.`, pe `/config.json` și pe o cale inexistentă); `curl -sI https://shop.…/api/products` → antetele de la `api` (`X-Frame-Options: DENY`), fără dubluri, iar `Referrer-Policy` de la nginx; `https://shop.…/actuator`, `/metrics`, `/nonexistent` → `404`, `https://shop.…/` → `200`; `curl -sI https://shop.…/realms/online-shop/protocol/openid-connect/login-status-iframe.html` → fără `X-Frame-Options`;
 - `bash certificate.sh renew --dry-run` se termină fără așteptare (`Congratulations, all simulated renewals succeeded` după `obtain`);
 - `https://react.…`, `https://angular.…`, `https://vue.…`: `config.json` cu adresele `https://shop.…`, login prin Keycloak și înapoi, catalogul se vede, reîncărcarea paginii păstrează sesiunea (silent check-sso, consola fără erori de `frame-ancestors` / `X-Frame-Options`), „Ieși din cont” încheie sesiunea; `https://shop.…/swagger-ui.html` → 302 către `/oauth2/start`, apoi Keycloak pe adresa publică; `probe-mcp.sh` cu `KEYCLOAK_URL=https://shop.…` și `MCP_URL=https://shop.…/mcp` → cele cinci unelte.
+
+## Suita cap-coadă (`online-shop-e2e`)
+
+| Pas | Commit |
+|---|---|
+| Playwright + TypeScript pe stiva reală (Keycloak real), pe orice țintă: `react`, `angular`, `vue` (aceleași teste), `ui` (Swagger, Grafana, cookie-uri), `api` (MCP, reguli de acces, expunere); conturi și produse `e2e-…`, șterse la final; teste doar-https sărite pe `http://localhost` | — |
+
+**Gata când:** `cd online-shop-e2e && npm ci && npm run lint && npm run type-check` verzi; cu stiva pornită și `ADMIN_EMAIL` / `ADMIN_PASSWORD` setate, `npm test` → 122 de teste trecute și 8 sărite (3 asistent cu `ASSISTANT=off`, 5 doar-https) în aproximativ 45 de secunde; `SHOP_URL=https://shop.<ip-cu-liniuțe>.sslip.io` (și cele trei hosturi) rulează și testele doar-https (README, „Testele cap-coadă”).

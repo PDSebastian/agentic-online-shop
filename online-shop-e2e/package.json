@@ -1,0 +1,23 @@
+{
+  "name": "online-shop-e2e",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "engines": {
+    "node": ">=20.12"
+  },
+  "scripts": {
+    "test": "playwright test",
+    "test:clients": "playwright test --project=react --project=angular --project=vue",
+    "test:api": "playwright test --project=api",
+    "report": "playwright show-report reports/html",
+    "lint": "oxlint --deny-warnings",
+    "type-check": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.1",
+    "@types/node": "^22.20.7",
+    "oxlint": "^1.96.0",
+    "typescript": "~6.0.3"
+  }
+}
