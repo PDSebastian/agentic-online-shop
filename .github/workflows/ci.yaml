@@ -77,4 +77,5 @@ jobs:
             docker-compose.yaml
             docker-compose.build.yaml
           targets: api,ai,client
+          allow: fs.read=..
           push: true

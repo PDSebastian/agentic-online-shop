@@ -18,7 +18,7 @@ cp .env.example .env
 docker compose up -d
 ```
 
-Imaginile `api`, `ai` și `client` vin din Docker Hub (`bogdandanielioan/online-shop-*`, private): faci întâi `docker login` cu un cont care are acces la ele.
+Imaginile `api`, `ai` și `client` vin din Docker Hub (`bogdandanielioan/agentic-online-shop-*`, publice); nu se construiește nimic local.
 
 Înlocuiești valorile `<…>` din `.env` înainte de pornire. `ANTHROPIC_API_KEY` poate rămâne goală: magazinul și serverul MCP merg, doar asistentul răspunde cu 503.
 
@@ -54,7 +54,7 @@ Compose-ul doar trage imaginile; nu construiește nimic. Construirea și publica
 
 ```bash
 cd online-shop-ops
-docker buildx bake -f docker-compose.yaml -f docker-compose.build.yaml --push api ai client
+docker buildx bake --allow=fs.read=.. -f docker-compose.yaml -f docker-compose.build.yaml --push api ai client
 ```
 
 Versiunea imaginilor e tagul din `docker-compose.yaml`; la o versiune nouă se schimbă acolo, apoi se pune tagul git. Imaginea clientului are adresele API-ului fixate la build (`localhost:8080` și `8081`), deci merge doar cu porturile din acest compose.

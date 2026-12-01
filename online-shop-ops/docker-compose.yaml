@@ -19,7 +19,7 @@ services:
       retries: 20
 
   api:
-    image: bogdandanielioan/online-shop-api:1.0.0
+    image: bogdandanielioan/agentic-online-shop-api:1.0.0
     environment:
       DB_URL: jdbc:mysql://mysql:3306/online_shop
       DB_USERNAME: ${DB_USERNAME}
@@ -52,7 +52,7 @@ services:
       retries: 20
 
   ai:
-    image: bogdandanielioan/online-shop-ai:1.0.0
+    image: bogdandanielioan/agentic-online-shop-ai:1.0.0
     environment:
       DB_URL: jdbc:postgresql://pgvector:5432/online_shop_ai
       DB_USERNAME: ${AI_DB_USERNAME}
@@ -71,7 +71,7 @@ services:
         condition: service_healthy
 
   client:
-    image: bogdandanielioan/online-shop-client:1.0.0
+    image: bogdandanielioan/agentic-online-shop-client:1.0.0
     ports:
       - "5173:80"
     depends_on:
