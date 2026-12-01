@@ -2,6 +2,16 @@
 
 Fiecare feature are commit-urile lui, în ordinea în care s-a construit: `git show <hash>` arată exact ce s-a scris.
 
+Fiecare feature are „Gata când”: comenzi cu rezultatul așteptat, care se pot rula. Presupun stiva locală pornită (`cd online-shop-ops && docker compose up -d --wait`) și, unde apare `$TOKEN`, tokenul unui cont cu rolul `ADMIN` (`bash create-admin.sh <email> <parola> "<nume>"`):
+
+```bash
+TOKEN=$(curl -s -d grant_type=password -d client_id=online-shop-cli -d scope=mcp \
+  --data-urlencode "username=<email>" --data-urlencode "password=<parola>" \
+  http://localhost/realms/online-shop/protocol/openid-connect/token | jq -r .access_token)
+```
+
+Testele (`mvn verify` în `online-shop-api` și `online-shop-ai`) acoperă scrierile și cazurile de eroare; comenzile de mai jos arată featureul pe stiva pornită.
+
 ## F1 — `Product` CRUD
 
 Tiparul de endpoint de la A la Z, pe un singur domeniu.
@@ -15,6 +25,11 @@ Tiparul de endpoint de la A la Z, pe un singur domeniu.
 
 Fișiere: `online-shop-api/src/main/java/ro/mycode/onlineshop/products/`, `system/`, `db/migration/V1__create_products.sql`.
 
+**Gata când:**
+
+- `curl -s -o /dev/null -w '%{http_code}' http://localhost/api/products/1` → `200`; `curl -s -o /dev/null -w '%{http_code}' -X POST http://localhost/api/products` → `401`;
+- `ProductIT` verde în `mvn verify`: creare, citire, modificare, ștergere, 404, 409 la nume duplicat.
+
 ## F2 — `Category` + căutare paginată
 
 Același tipar a doua oară, plus relație, filtre și paginare în repository.
@@ -25,6 +40,11 @@ Același tipar a doua oară, plus relație, filtre și paginare în repository.
 | controller | `fa2861d` |
 | teste de integrare | `c91fe80` |
 
+**Gata când:**
+
+- `curl -s 'http://localhost/api/products?search=key&size=2' | jq '{totalElements, n: (.content|length)}'` → `totalElements` ≥ 1 și `n` ≤ 2; `curl -s http://localhost/api/categories | jq length` → cel puțin 1;
+- `CategoryIT` verde.
+
 ## F3 — login și permisiuni
 
 | Pas | Commit |
@@ -33,6 +53,11 @@ Același tipar a doua oară, plus relație, filtre și paginare în repository.
 | filtru JWT, securitate stateless, CORS, admin inițial | `6834631` |
 | register și login | `6a006ae` |
 | teste de integrare cu login real (401 / 403 / 201) | `74f6ad7` |
+
+**Gata când:**
+
+- `curl -s -H "Authorization: Bearer $TOKEN" http://localhost/api/users/me | jq .roles` → conține `"ADMIN"`; fără antet → `401`; cu tokenul unui `CUSTOMER`, `POST /api/products` → `403`;
+- `SecurityIT` verde (401 / 403 / 201 cu token real din Keycloak).
 
 ## F4 — coș și comenzi
 
@@ -43,6 +68,11 @@ Același tipar a doua oară, plus relație, filtre și paginare în repository.
 | catalog de pornire (V5) | `2f39179` |
 | teste de integrare pe fluxul complet | `a1bb017` |
 
+**Gata când:**
+
+- `curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $TOKEN" http://localhost/api/cart` → `200`; `curl -s -X POST -H "Authorization: Bearer $TOKEN" http://localhost/api/orders` cu coșul gol → `409` cu `detail` „Cannot place an order with an empty cart”;
+- `CartIT`, `OrderIT` și `CatalogSeedIT` verzi (plasare comandă, stoc, stări, 404 pe comanda altuia).
+
 ## F5 — server MCP (`online-shop-ai`)
 
 | Pas | Commit |
@@ -50,6 +80,11 @@ Același tipar a doua oară, plus relație, filtre și paginare în repository.
 | serviciul nou, securitate JWT comună cu API-ul | `ff624bb` |
 | clientul HTTP spre API | `4d0d973` |
 | uneltele MCP | `661d300` |
+
+**Gata când:**
+
+- `SHOP_EMAIL=<email> SHOP_PASSWORD=<parola> bash online-shop-ops/probe-mcp.sh` → cele cinci unelte pentru `ADMIN` (`search_products`, `get_product`, `list_categories`, `list_my_orders`, `get_order`);
+- `McpServerIT` verde.
 
 ## F6 — asistent RAG (`online-shop-ai`)
 
@@ -60,9 +95,15 @@ Același tipar a doua oară, plus relație, filtre și paginare în repository.
 | imaginea Docker | `7494334` |
 | prefixele E5, documente de produs în română, răspuns în text simplu | `cb64cbc` |
 
+**Gata când:**
+
+- `curl -s -X POST -H "Authorization: Bearer $TOKEN" http://localhost/api/assistant/index` → `200` cu `{"documents": 28, "chunks": 45}` (cifrele cresc odată cu documentele din `online-shop-docs/knowledge/`);
+- `POST /api/assistant/ask` cu `{"question": "..."}`: fără `ANTHROPIC_API_KEY` → `503` „The assistant is not configured: ANTHROPIC_API_KEY is missing”, cu cheia → `200` cu `answer` și `sources`;
+- `AssistantIT` verde.
+
 ## U1–U5 — clientul React
 
-Fiecare ecran stă în `online-shop-client/src/features/<feature>/`, cu aceeași formă: `types.ts` · `api.ts` · pagini.
+Fiecare ecran stă în `online-shop-client-react/src/features/<feature>/`, cu aceeași formă: `types.ts` · `api.ts` · pagini.
 
 | Ecran | Commit |
 |---|---|
@@ -74,6 +115,19 @@ Fiecare ecran stă în `online-shop-client/src/features/<feature>/`, cu aceeași
 | teste Playwright | `1a2a039` |
 | imaginea nginx | `c7fc797` |
 
+**Gata când:** `cd online-shop-client-react && npm ci && npm run lint && npm test && npm run build && npx playwright test` verde; `curl -s -o /dev/null -w '%{http_code}' http://localhost:5173/` → `200`; în browser, http://localhost:5173: catalogul se vede fără cont, „Autentificare” duce la Keycloak și înapoi.
+
+## Clienții Angular și Vue
+
+Aceleași ecrane, rute și texte ca la React, în `online-shop-client-angular/` (4200) și `online-shop-client-vue/` (5174). Toți trei citesc adresele API-ului, ale serviciului AI și ale Keycloak din `/config.json` la pornire; pe server se montează un `config.json` propriu peste `/usr/share/nginx/html/config.json`.
+
+| Pas | Commit |
+|---|---|
+| clientul Angular, imaginea nginx | `63a9765` |
+| clientul Vue, imaginea nginx | `2ad220c` |
+
+**Gata când:** în fiecare client, `npm ci && npm run lint && npm test && npm run build && npx playwright test` verde (Angular și Vue); `curl -s http://localhost:4200/config.json` și `http://localhost:5174/config.json` → cele trei adrese `http://localhost`; în browser, http://localhost:4200 și http://localhost:5174 arată aceleași ecrane și texte ca React.
+
 ## Ops
 
 | Pas | Commit |
@@ -82,6 +136,14 @@ Fiecare ecran stă în `online-shop-client/src/features/<feature>/`, cu aceeași
 | variabilele de securitate și CORS pentru api | `a7810a6` |
 | compose: pgvector, ai, client | `76aed66` |
 | CI GitHub Actions (api, ai, client) | `ea861a9` |
+| CI și imagini: clienții Angular și Vue | `290a49c` |
+| CI: jobul `images` construiește fiecare imagine direct din Dockerfile-ul ei (`docker/build-push-action`, amd64 + arm64), fără `docker-compose.build.yaml` | `290a49c` |
+| `docker-compose.local.yaml`: doar infrastructura, pentru `api` și `ai` din IDE; nginx cu șablon (`API_UPSTREAM`, `AI_UPSTREAM`) | `cfafb72` |
+
+**Gata când:**
+
+- `docker compose up -d --wait` se termină cu cod `0`, iar `docker compose ps` arată `healthy` la `api`, `ai`, Keycloak, MySQL și pgvector (`api` și `ai` au healthcheck pe `/actuator/health`; `nginx` pornește după ele); `curl -s -o /dev/null -w '%{http_code}' http://localhost/api/products` → `200`;
+- `docker compose -f docker-compose.local.yaml config -q` → fără erori; cu infrastructura locală pornită și `api` / `ai` din IDE, `curl -s -o /dev/null -w '%{http_code}' http://localhost/api/products` → `200`.
 
 ## Reparații după verificarea cap-coadă
 
@@ -95,3 +157,71 @@ Fiecare ecran stă în `online-shop-client/src/features/<feature>/`, cu aceeași
 | clientul: produse șterse în comenzi, Playwright pe portul lui | `42abb06` |
 | documentul OpenAPI (titlu, versiune, Bearer) + exportul YAML public | `dbbb2ae` |
 | `online-shop-docs/openapi.yaml` exportat din API | `eefeb90` |
+| răspunsul 500 ca `ProblemDetail` fără mesajul excepției, eroarea logată în span (`trace_id`); `GET /api/admin/orders/{id}` pentru `get_order`; argumentele MCP necunoscute refuzate; scripturile `keycloak/*.sh` idempotente; healthcheck pe `api` și `ai` | `1ca15cc`, `3cf4c9e` |
+
+**Gata când:**
+
+- `mvn verify` verde în `online-shop-api` și `online-shop-ai`;
+- eroare neașteptată: `docker compose stop mysql`, apoi `curl -s http://localhost/api/products` → `500` cu `{"detail":"Unexpected server error","status":500,…}` (fără mesajul excepției), iar în logul `api` linia ERROR poartă `[traceId-spanId]` (în Grafana, Loki → „Open trace”); `docker compose start mysql` îl readuce;
+- `GET /api/admin/orders/{id}` cu token `ADMIN` → `200` pe comanda oricărui client, cu token `CUSTOMER` → `403`, fără token → `401`, id inexistent → `404`.
+
+## Trecerea pe Keycloak
+
+Conturile și tokenurile trec de la API la Keycloak; magazinul doar verifică tokenul.
+
+| Pas | Commit |
+|---|---|
+| Keycloak în compose, realm `online-shop` importat (roluri, clienți `online-shop-client` și `online-shop-cli`), `create-admin.sh`, emitentul fix `http://localhost/realms/online-shop` | `0aa7f9f` |
+| `online-shop-api` ca resource server: converter `realm_access.roles` → permisiuni, `GET /api/users/me` din token, fără register / login / parole | `1ca15cc` |
+| migrarea `V6__move_accounts_to_keycloak.sql`: coș și comenzi legate de `sub`, `users` dispare; teste cu token real din Keycloak în Testcontainers | `1ca15cc` |
+| `online-shop-ai` ca resource server, `probe-mcp.sh` cu token Keycloak | `3cf4c9e`, `0aa7f9f` |
+| nginx ca intrare unică pe portul 80 (`online-shop-ops/nginx/templates/default.conf.template`, căi păstrate): `api`, `ai` și Keycloak fără porturi pe gazdă, Keycloak cu `KC_HOSTNAME=http://localhost` și `KC_PROXY_HEADERS=xforwarded`, `server.forward-headers-strategy: framework` în API | `0aa7f9f` |
+| MCP, realm: clientul `online-shop-mcp` cu un rol pe unealtă (`products.search`, `products.read`, `categories.list`, `orders.read-own`, `orders.read`) compuse în `CUSTOMER` / `ADMIN`, scope-ul `mcp` (audiență + roluri în `resource_access.online-shop-mcp.roles`), clientul public `online-shop-mcp-client`; `add-mcp-permissions.sh` pentru volume existente | `0aa7f9f` |
+| MCP, `online-shop-ai`: audiența validată doar pe `/mcp`, `@PreAuthorize` pe fiecare unealtă, `tools/list` filtrat, „Access denied: missing permission …”, erori de protocol fără stack trace | `3cf4c9e` |
+| MCP, descoperire: `/.well-known/oauth-protected-resource` (RFC 9728), `WWW-Authenticate` cu `resource_metadata`, rutele `/.well-known/` în nginx, `probe-mcp.sh` și `.mcp.json` cu OAuth | `3cf4c9e`, `0aa7f9f` |
+| Swagger doar prin Keycloak: `oauth2-proxy` în compose (clientul confidențial `online-shop-docs`, doar rolul `ADMIN`, secretele din `.env`) și `auth_request` în nginx pentru `/swagger-ui` și `/v3/api-docs`; în `api` rutele de documentație cer `API_DOCS_READ` (rolul `ADMIN`), nginx trimite tokenul adminului; schema OAuth2 cu PKCE și clientul public `online-shop-swagger` pentru „Authorize”; `add-docs-client.sh` pentru volume existente | `0aa7f9f`, `1ca15cc` |
+
+**Gata când:**
+
+- Keycloak, realm: `curl -s http://localhost/realms/online-shop/.well-known/openid-configuration | jq -r .issuer` → `http://localhost/realms/online-shop`; `curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $TOKEN" http://localhost/api/users/me` → `200`;
+- `api` și `ai` ca resource server: `curl -s -o /dev/null -w '%{http_code}' http://localhost/api/orders` fără token → `401`; tokenul cu `scope=mcp` merge pe `/mcp` (`probe-mcp.sh` listează uneltele), iar un token fără scope-ul `mcp` pe `/mcp` → `401` cu `WWW-Authenticate` care conține `resource_metadata`;
+- migrarea V6, pe o bază MySQL cu date vechi: `api` pornește (`docker compose ps` → `healthy`) și `GET /api/admin/orders` arată comenzile vechi, cu `customerEmail` păstrat;
+- nginx: `curl -s -o /dev/null -w '%{http_code}' http://localhost/actuator/prometheus` → `404`; `curl -s http://localhost/` listează căile; `docker compose ps` nu arată porturi publicate pentru `api`, `ai`, `keycloak`;
+- MCP cu permisiuni: `probe-mcp.sh` ca `CUSTOMER` listează 4 unelte, ca `ADMIN` 5; `get_order` apelat de un `CUSTOMER` → `isError: true` cu „Access denied: missing permission orders.read”; `get_order` ca `ADMIN` pe comanda altui client → comanda; `search_products {"query":"monitor"}` → `isError: true` cu „property 'query' is not defined in the schema”; `curl -s http://localhost/.well-known/oauth-protected-resource | jq -r .resource` → `http://localhost/mcp`;
+- Swagger protejat: `curl -s -o /dev/null -w '%{http_code} %{redirect_url}' http://localhost/swagger-ui.html` → `302 http://localhost/oauth2/start?rd=/swagger-ui.html`; după login ca `ADMIN` pe http://localhost/swagger-ui.html se vede Swagger UI, ca `CUSTOMER` pagina 403 cu linkul „Sign in with another account”;
+- scripturile `keycloak/add-mcp-permissions.sh`, `add-docs-client.sh`, `add-grafana-client.sh` rulate de trei ori la rând (pe realm proaspăt importat și pe unul vechi) → cod `0` de fiecare dată și aceeași stare.
+
+## Monitorizare
+
+Metrici, trace-uri și loguri într-un singur Grafana, cu login prin Keycloak.
+
+| Pas | Commit |
+|---|---|
+| `api` și `ai`: `/actuator/prometheus` (deschis în rețeaua compose, nerutat de nginx), metrici Micrometer cu eticheta `application` și histograme pentru cereri HTTP | `1ca15cc`, `3cf4c9e` |
+| `api` și `ai`: trace-uri OpenTelemetry prin OTLP (`spring-boot-starter-opentelemetry`), propagare W3C, `ShopApiClient` ca span copil, fără observații pentru `/actuator` și Spring Security | `1ca15cc`, `3cf4c9e` |
+| `api` și `ai`: loguri prin OTLP (`OpenTelemetryAppender`) cu `trace_id` și `span_id`; `TELEMETRY_ENABLED`, `OTLP_ENDPOINT`, `TRACING_SAMPLING_PROBABILITY` | `1ca15cc`, `3cf4c9e` |
+| compose: Prometheus, Alloy, Tempo, Loki, Grafana (taguri fixe, limite de memorie, retenție de 2 zile), configurile în `online-shop-ops/{prometheus,alloy,tempo,loki,grafana}/`, fără porturi pe gazdă | `a6dbb3d`, `0aa7f9f` |
+| Grafana la `/grafana/` prin nginx, login prin Keycloak (clientul `online-shop-grafana`, rolul `ADMIN` → `Admin`), `add-grafana-client.sh` pentru volume existente | `a6dbb3d`, `0aa7f9f` |
+| Grafana: surse de date provizionate cu legăturile dintre ele (exemplars, log → trace, trace → log și metrică) și dashboard-ul „Online Shop - servicii” | `a6dbb3d` |
+
+**Gata când:**
+
+- `docker run --rm --network online-shop_default curlimages/curl -s 'http://prometheus:9090/api/v1/query?query=up'` → toate seriile cu valoarea `"1"` (inclusiv jobul `online-shop`, adică `api` și `ai`); `curl -s -o /dev/null -w '%{http_code}' http://localhost/actuator/prometheus` → `404`;
+- după `curl http://localhost/api/products`, trace-ul cererii apare în Tempo, iar logul ei în Loki cu `trace_id` și `span_id` (vezi README, „Cum urmărești o cerere”);
+- Grafana: `curl -s -o /dev/null -w '%{http_code} %{redirect_url}' http://localhost/grafana/` → `302` către `/grafana/login`, apoi către Keycloak; după login ca `ADMIN` se vede dashboard-ul „Online Shop - servicii”, ca `CUSTOMER` apare „IdP did not return a role attribute”;
+- `bash online-shop-ops/keycloak/add-grafana-client.sh` de trei ori → cod `0` de fiecare dată.
+
+## Pe un server cu HTTPS
+
+| Pas | Commit |
+|---|---|
+| `docker-compose.server.yaml`: adresele publice (`PUBLIC_HOST`, `REACT_HOST`, `ANGULAR_HOST`, `VUE_HOST`), nginx pe 443 cu hosturi separate pentru clienți, `/admin` și `master` refuzate, fără porturi publicate pentru MySQL, pgvector și clienți | `cfafb72` |
+| certificate Let's Encrypt: `certificate.sh obtain` / `renew` (certbot, webroot), certificat de pornire self-signed (`tls-placeholder`), `--staging` pentru probe | `cfafb72` |
+| `keycloak/set-public-urls.sh` (redirect URIs, web origins, post-logout pe adresele publice), `init-env.sh` (`.env` cu secrete generate) | `0aa7f9f` |
+
+**Gata când** (pe server, cu `bash init-env.sh <ip> <email>` și pașii din README, „Pe un server cu HTTPS”):
+
+- `docker compose config -q` → fără erori; `docker compose up -d --wait` → cod `0`, `docker compose ps` arată publicate doar `80` și `443`;
+- `curl -sI http://shop.<ip-cu-liniuțe>.sslip.io/api/products` → `301` către `https://`; `curl -s https://shop.…/realms/online-shop/.well-known/openid-configuration | jq -r .issuer` → `https://shop.…/realms/online-shop`; `https://shop.…/api/products` → `200`; `https://shop.…/admin/` și `/realms/master` → `404`;
+- `bash certificate.sh obtain` → „nginx reloaded”, iar `echo | openssl s_client -connect shop.…:443 -servername shop.… | openssl x509 -noout -issuer` → emitentul Let's Encrypt; `bash keycloak/set-public-urls.sh` de trei ori → cod `0` și același rezultat;
+- `https://react.…`, `https://angular.…`, `https://vue.…`: `config.json` cu adresele `https://shop.…`, login prin Keycloak și înapoi, catalogul se vede; `https://shop.…/swagger-ui.html` → 302 către `/oauth2/start`, apoi Keycloak pe adresa publică; `probe-mcp.sh` cu `KEYCLOAK_URL=https://shop.…` și `MCP_URL=https://shop.…/mcp` → cele cinci unelte.
