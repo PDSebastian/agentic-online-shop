@@ -19,7 +19,7 @@ services:
       retries: 20
 
   api:
-    build: ../online-shop-api
+    image: bogdandanielioan/online-shop-api:1.0.0
     environment:
       DB_URL: jdbc:mysql://mysql:3306/online_shop
       DB_USERNAME: ${DB_USERNAME}
@@ -52,9 +52,7 @@ services:
       retries: 20
 
   ai:
-    build:
-      context: ..
-      dockerfile: online-shop-ai/Dockerfile
+    image: bogdandanielioan/online-shop-ai:1.0.0
     environment:
       DB_URL: jdbc:postgresql://pgvector:5432/online_shop_ai
       DB_USERNAME: ${AI_DB_USERNAME}
@@ -73,11 +71,7 @@ services:
         condition: service_healthy
 
   client:
-    build:
-      context: ../online-shop-client
-      args:
-        VITE_API_URL: http://localhost:8080
-        VITE_AI_URL: http://localhost:8081
+    image: bogdandanielioan/online-shop-client:1.0.0
     ports:
       - "5173:80"
     depends_on:
