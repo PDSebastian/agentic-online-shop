@@ -240,6 +240,6 @@ Metrici, trace-uri și loguri într-un singur Grafana, cu login prin Keycloak.
 
 | Pas | Commit |
 |---|---|
-| Playwright + TypeScript pe stiva reală (Keycloak real), pe orice țintă: `react`, `angular`, `vue` (aceleași teste), `ui` (Swagger, Grafana, cookie-uri), `api` (MCP, reguli de acces, expunere); conturi și produse `e2e-…`, șterse la final; teste doar-https sărite pe `http://localhost` | — |
+| Playwright + TypeScript pe stiva reală (Keycloak real), pe orice țintă: `react`, `angular`, `vue` (aceleași teste), `ui` (Swagger, Grafana, cookie-uri), `api` (MCP, reguli de acces, expunere); conturi și produse `e2e-…`, șterse la final; teste doar-https sărite pe `http://localhost` | `5fd4b0d` |
 
 **Gata când:** `cd online-shop-e2e && npm ci && npm run lint && npm run type-check` verzi; cu stiva pornită și `ADMIN_EMAIL` / `ADMIN_PASSWORD` setate, `npm test` → 122 de teste trecute și 8 sărite (3 asistent cu `ASSISTANT=off`, 5 doar-https) în aproximativ 45 de secunde; `SHOP_URL=https://shop.<ip-cu-liniuțe>.sslip.io` (și cele trei hosturi) rulează și testele doar-https (README, „Testele cap-coadă”).
