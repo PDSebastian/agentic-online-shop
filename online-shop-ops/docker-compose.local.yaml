@@ -1,0 +1,80 @@
+name: online-shop
+
+services:
+  mysql:
+    extends:
+      file: docker-compose.yaml
+      service: mysql
+
+  pgvector:
+    extends:
+      file: docker-compose.yaml
+      service: pgvector
+
+  keycloak:
+    extends:
+      file: docker-compose.yaml
+      service: keycloak
+
+  oauth2-proxy:
+    extends:
+      file: docker-compose.yaml
+      service: oauth2-proxy
+
+  prometheus:
+    extends:
+      file: docker-compose.yaml
+      service: prometheus
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+  tempo:
+    extends:
+      file: docker-compose.yaml
+      service: tempo
+
+  loki:
+    extends:
+      file: docker-compose.yaml
+      service: loki
+
+  alloy:
+    extends:
+      file: docker-compose.yaml
+      service: alloy
+    ports:
+      - "127.0.0.1:4318:4318"
+
+  grafana:
+    extends:
+      file: docker-compose.yaml
+      service: grafana
+
+  nginx:
+    extends:
+      file: docker-compose.yaml
+      service: nginx
+    environment:
+      API_UPSTREAM: http://host.docker.internal:${API_PORT:-8080}
+      AI_UPSTREAM: http://host.docker.internal:${AI_PORT:-8081}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on: !override
+      - keycloak
+      - oauth2-proxy
+      - grafana
+
+configs:
+  prometheus-targets:
+    content: |
+      - targets: ["host.docker.internal:${API_PORT:-8080}"]
+      - targets: ["host.docker.internal:${AI_PORT:-8081}"]
+
+volumes:
+  mysql-data:
+  pgvector-data:
+  keycloak-data:
+  prometheus-data:
+  tempo-data:
+  loki-data:
+  grafana-data:

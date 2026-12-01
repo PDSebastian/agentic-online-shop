@@ -1,0 +1,110 @@
+services:
+  mysql:
+    ports: !reset []
+
+  pgvector:
+    ports: !reset []
+
+  keycloak:
+    environment:
+      KC_HOSTNAME: https://${PUBLIC_HOST:?set PUBLIC_HOST in .env}
+
+  api:
+    environment:
+      KEYCLOAK_ISSUER_URI: https://${PUBLIC_HOST}/realms/online-shop
+      CORS_ALLOWED_ORIGINS: https://${REACT_HOST:?set REACT_HOST in .env},https://${ANGULAR_HOST:?set ANGULAR_HOST in .env},https://${VUE_HOST:?set VUE_HOST in .env}
+
+  ai:
+    environment:
+      KEYCLOAK_ISSUER_URI: https://${PUBLIC_HOST}/realms/online-shop
+      MCP_RESOURCE_URI: https://${PUBLIC_HOST}/mcp
+      CORS_ALLOWED_ORIGINS: https://${REACT_HOST},https://${ANGULAR_HOST},https://${VUE_HOST}
+
+  oauth2-proxy:
+    environment:
+      OAUTH2_PROXY_OIDC_ISSUER_URL: https://${PUBLIC_HOST}/realms/online-shop
+      OAUTH2_PROXY_LOGIN_URL: https://${PUBLIC_HOST}/realms/online-shop/protocol/openid-connect/auth
+      OAUTH2_PROXY_REDIRECT_URL: https://${PUBLIC_HOST}/oauth2/callback
+      OAUTH2_PROXY_COOKIE_SECURE: "true"
+
+  grafana:
+    environment:
+      GF_SERVER_ROOT_URL: https://${PUBLIC_HOST}/grafana/
+      GF_AUTH_GENERIC_OAUTH_AUTH_URL: https://${PUBLIC_HOST}/realms/online-shop/protocol/openid-connect/auth
+      GF_AUTH_SIGNOUT_REDIRECT_URL: https://${PUBLIC_HOST}/realms/online-shop/protocol/openid-connect/logout?client_id=online-shop-grafana&post_logout_redirect_uri=https%3A%2F%2F${PUBLIC_HOST}%2Fgrafana%2F
+      GF_SECURITY_COOKIE_SECURE: "true"
+
+  tls-placeholder:
+    image: certbot/certbot:v5.10.0
+    entrypoint: ["sh", "-c"]
+    command:
+      - >-
+        test -f /tls/fullchain.pem || openssl req -x509 -nodes -newkey rsa:2048 -days 30
+        -keyout /tls/privkey.pem -out /tls/fullchain.pem -subj "/CN=${PUBLIC_HOST}"
+        -addext "subjectAltName=DNS:${PUBLIC_HOST},DNS:${REACT_HOST},DNS:${ANGULAR_HOST},DNS:${VUE_HOST}"
+    volumes:
+      - tls:/tls
+
+  certbot:
+    image: certbot/certbot:v5.10.0
+    profiles: ["tools"]
+    volumes:
+      - letsencrypt:/etc/letsencrypt
+      - tls:/tls
+      - acme-webroot:/var/www/certbot
+
+  nginx:
+    environment:
+      PUBLIC_HOST: ${PUBLIC_HOST}
+      REACT_HOST: ${REACT_HOST}
+      ANGULAR_HOST: ${ANGULAR_HOST}
+      VUE_HOST: ${VUE_HOST}
+    ports:
+      - "443:443"
+    volumes:
+      - ./nginx/templates/server.conf.template:/etc/nginx/templates/default.conf.template:ro
+      - tls:/etc/nginx/tls:ro
+      - acme-webroot:/var/www/certbot:ro
+    depends_on:
+      tls-placeholder:
+        condition: service_completed_successfully
+      client:
+        condition: service_started
+      client-angular:
+        condition: service_started
+      client-vue:
+        condition: service_started
+
+  client:
+    ports: !reset []
+    configs:
+      - source: client-config
+        target: /usr/share/nginx/html/config.json
+
+  client-angular:
+    ports: !reset []
+    configs:
+      - source: client-config
+        target: /usr/share/nginx/html/config.json
+
+  client-vue:
+    ports: !reset []
+    configs:
+      - source: client-config
+        target: /usr/share/nginx/html/config.json
+
+configs:
+  client-config:
+    content: |
+      {
+        "apiUrl": "https://${PUBLIC_HOST}",
+        "aiUrl": "https://${PUBLIC_HOST}",
+        "keycloakUrl": "https://${PUBLIC_HOST}",
+        "realm": "online-shop",
+        "clientId": "online-shop-client"
+      }
+
+volumes:
+  tls:
+  letsencrypt:
+  acme-webroot:
