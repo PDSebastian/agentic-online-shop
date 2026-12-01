@@ -2,9 +2,10 @@
   "mcpServers": {
     "online-shop": {
       "type": "http",
-      "url": "http://localhost:8081/mcp",
-      "headers": {
-        "Authorization": "Bearer ${SHOP_TOKEN}"
+      "url": "http://localhost/mcp",
+      "oauth": {
+        "clientId": "online-shop-mcp-client",
+        "callbackPort": 8765
       }
     }
   }

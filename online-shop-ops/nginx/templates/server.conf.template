@@ -1,0 +1,81 @@
+ssl_certificate /etc/nginx/tls/fullchain.pem;
+ssl_certificate_key /etc/nginx/tls/privkey.pem;
+ssl_protocols TLSv1.2 TLSv1.3;
+
+server {
+    listen 80 default_server;
+    server_name _;
+    return 444;
+}
+
+server {
+    listen 443 ssl default_server;
+    server_name _;
+    ssl_reject_handshake on;
+}
+
+server {
+    listen 80;
+    server_name ${PUBLIC_HOST} ${REACT_HOST} ${ANGULAR_HOST} ${VUE_HOST};
+
+    location /.well-known/acme-challenge/ {
+        root /var/www/certbot;
+    }
+
+    location / {
+        return 301 https://$host$request_uri;
+    }
+}
+
+server {
+    listen 443 ssl;
+    http2 on;
+    server_name ${PUBLIC_HOST};
+    include /etc/nginx/conf.d/snippets/backend.conf;
+
+    location ^~ /admin {
+        return 404;
+    }
+
+    location ^~ /realms/master {
+        return 404;
+    }
+
+    location / {
+        default_type text/plain;
+        return 200 "online-shop: /api/ /api/assistant/ /mcp /.well-known/ /swagger-ui.html (ADMIN) /grafana/ (ADMIN) /realms/\n";
+    }
+}
+
+server {
+    listen 443 ssl;
+    http2 on;
+    server_name ${REACT_HOST};
+
+    location / {
+        proxy_pass http://client:80;
+        proxy_set_header Host $host;
+    }
+}
+
+server {
+    listen 443 ssl;
+    http2 on;
+    server_name ${ANGULAR_HOST};
+
+    location / {
+        proxy_pass http://client-angular:80;
+        proxy_set_header Host $host;
+    }
+}
+
+server {
+    listen 443 ssl;
+    http2 on;
+    server_name ${VUE_HOST};
+
+    location / {
+        proxy_pass http://client-vue:80;
+        proxy_set_header Host $host;
+    }
+}

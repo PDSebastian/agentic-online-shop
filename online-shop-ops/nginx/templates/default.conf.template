@@ -1,0 +1,13 @@
+server {
+    listen 80;
+    include /etc/nginx/conf.d/snippets/backend.conf;
+
+    location /admin/ {
+        proxy_pass http://keycloak:8180;
+    }
+
+    location / {
+        default_type text/plain;
+        return 200 "online-shop: /api/ /api/assistant/ /mcp /.well-known/ /swagger-ui.html (ADMIN) /grafana/ (ADMIN) /realms/\n";
+    }
+}

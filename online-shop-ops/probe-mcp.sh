@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
 set -e
-API_URL=${SHOP_API_URL:-http://localhost:8080}
-MCP_URL=${MCP_URL:-http://localhost:8081/mcp}
-: "${SHOP_EMAIL:?set SHOP_EMAIL to a registered user}"
+KEYCLOAK_URL=${KEYCLOAK_URL:-http://localhost}
+MCP_URL=${MCP_URL:-http://localhost/mcp}
+: "${SHOP_EMAIL:?set SHOP_EMAIL to a Keycloak user}"
 : "${SHOP_PASSWORD:?set SHOP_PASSWORD to the password of that user}"
 
-TOKEN=$(curl -sf -H 'Content-Type: application/json' -X POST "$API_URL/api/auth/login" \
-  -d "{\"email\":\"$SHOP_EMAIL\",\"password\":\"$SHOP_PASSWORD\"}" | jq -r .token) \
-  || { echo "login failed at $API_URL: is the api running and the user registered?" >&2; exit 1; }
+TOKEN=$(curl -sf -d grant_type=password -d client_id=online-shop-cli -d scope=mcp \
+  --data-urlencode "username=$SHOP_EMAIL" --data-urlencode "password=$SHOP_PASSWORD" \
+  "$KEYCLOAK_URL/realms/online-shop/protocol/openid-connect/token" | jq -r .access_token) \
+  || { echo "token request failed at $KEYCLOAK_URL: is Keycloak running and the user created?" >&2; exit 1; }
 
 H=(-s -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' -H "Authorization: Bearer $TOKEN")
 HDR=$(mktemp)

@@ -18,22 +18,61 @@ services:
       timeout: 3s
       retries: 20
 
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.4
+    command: start-dev --http-port 8180 --import-realm
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD}
+      KC_HOSTNAME: http://localhost
+      KC_PROXY_HEADERS: xforwarded
+      KC_HEALTH_ENABLED: "true"
+      DOCS_CLIENT_SECRET: ${DOCS_CLIENT_SECRET:?set DOCS_CLIENT_SECRET in .env}
+      GRAFANA_CLIENT_SECRET: ${GRAFANA_CLIENT_SECRET:?set GRAFANA_CLIENT_SECRET in .env}
+    expose:
+      - "8180"
+    volumes:
+      - keycloak-data:/opt/keycloak/data
+      - ./keycloak/online-shop-realm.json:/opt/keycloak/data/import/online-shop-realm.json:ro
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - |
+          exec 3<>/dev/tcp/localhost/9000
+          printf 'GET /health/ready HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3
+          grep -q '"UP"' <&3
+      interval: 5s
+      timeout: 5s
+      retries: 40
+      start_period: 20s
+
   api:
-    image: bogdandanielioan/agentic-online-shop-api:1.0.0
+    image: bogdandanielioan/agentic-online-shop-api:2.0.0
     environment:
       DB_URL: jdbc:mysql://mysql:3306/online_shop
       DB_USERNAME: ${DB_USERNAME}
       DB_PASSWORD: ${DB_PASSWORD}
-      JWT_SECRET: ${JWT_SECRET}
-      JWT_EXPIRATION_MINUTES: ${JWT_EXPIRATION_MINUTES}
-      ADMIN_EMAIL: ${ADMIN_EMAIL}
-      ADMIN_PASSWORD: ${ADMIN_PASSWORD}
+      KEYCLOAK_ISSUER_URI: ${KEYCLOAK_ISSUER_URI:-http://localhost/realms/online-shop}
+      KEYCLOAK_JWK_SET_URI: http://keycloak:8180/realms/online-shop/protocol/openid-connect/certs
       CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS}
-    ports:
-      - "8080:8080"
+      TELEMETRY_ENABLED: "true"
+      OTLP_ENDPOINT: http://alloy:4318
+      TRACING_SAMPLING_PROBABILITY: ${TRACING_SAMPLING_PROBABILITY:-1.0}
+    expose:
+      - "8080"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8080/actuator/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 40
+      start_period: 20s
     depends_on:
       mysql:
         condition: service_healthy
+      keycloak:
+        condition: service_healthy
+      alloy:
+        condition: service_started
 
   pgvector:
     image: pgvector/pgvector:pg17
@@ -52,33 +91,214 @@ services:
       retries: 20
 
   ai:
-    image: bogdandanielioan/agentic-online-shop-ai:1.0.0
+    image: bogdandanielioan/agentic-online-shop-ai:2.0.0
     environment:
       DB_URL: jdbc:postgresql://pgvector:5432/online_shop_ai
       DB_USERNAME: ${AI_DB_USERNAME}
       DB_PASSWORD: ${AI_DB_PASSWORD}
-      JWT_SECRET: ${JWT_SECRET}
+      KEYCLOAK_ISSUER_URI: ${KEYCLOAK_ISSUER_URI:-http://localhost/realms/online-shop}
+      KEYCLOAK_JWK_SET_URI: http://keycloak:8180/realms/online-shop/protocol/openid-connect/certs
+      MCP_RESOURCE_URI: ${MCP_RESOURCE_URI:-http://localhost/mcp}
       SHOP_API_URL: http://api:8080
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       ANTHROPIC_MODEL: ${ANTHROPIC_MODEL:-claude-opus-5-5}
       CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS}
-    ports:
-      - "8081:8081"
+      TELEMETRY_ENABLED: "true"
+      OTLP_ENDPOINT: http://alloy:4318
+      TRACING_SAMPLING_PROBABILITY: ${TRACING_SAMPLING_PROBABILITY:-1.0}
+    expose:
+      - "8081"
     volumes:
       - onnx-cache:/app/onnx-cache
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8081/actuator/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 80
+      start_period: 30s
     depends_on:
       pgvector:
         condition: service_healthy
+      keycloak:
+        condition: service_healthy
+      alloy:
+        condition: service_started
+
+  oauth2-proxy:
+    image: quay.io/oauth2-proxy/oauth2-proxy:v7.15.6
+    environment:
+      OAUTH2_PROXY_PROVIDER: keycloak-oidc
+      OAUTH2_PROXY_CLIENT_ID: online-shop-docs
+      OAUTH2_PROXY_CLIENT_SECRET: ${DOCS_CLIENT_SECRET:?set DOCS_CLIENT_SECRET in .env}
+      OAUTH2_PROXY_COOKIE_SECRET: ${DOCS_COOKIE_SECRET:?set DOCS_COOKIE_SECRET in .env}
+      OAUTH2_PROXY_OIDC_ISSUER_URL: ${KEYCLOAK_ISSUER_URI:-http://localhost/realms/online-shop}
+      OAUTH2_PROXY_SKIP_OIDC_DISCOVERY: "true"
+      OAUTH2_PROXY_LOGIN_URL: ${KEYCLOAK_ISSUER_URI:-http://localhost/realms/online-shop}/protocol/openid-connect/auth
+      OAUTH2_PROXY_REDEEM_URL: http://keycloak:8180/realms/online-shop/protocol/openid-connect/token
+      OAUTH2_PROXY_OIDC_JWKS_URL: http://keycloak:8180/realms/online-shop/protocol/openid-connect/certs
+      OAUTH2_PROXY_REDIRECT_URL: http://localhost/oauth2/callback
+      OAUTH2_PROXY_CODE_CHALLENGE_METHOD: S256
+      OAUTH2_PROXY_ALLOWED_ROLES: ADMIN
+      OAUTH2_PROXY_EMAIL_DOMAINS: "*"
+      OAUTH2_PROXY_INSECURE_OIDC_ALLOW_UNVERIFIED_EMAIL: "true"
+      OAUTH2_PROXY_HTTP_ADDRESS: 0.0.0.0:4180
+      OAUTH2_PROXY_REVERSE_PROXY: "true"
+      OAUTH2_PROXY_TRUSTED_PROXY_IPS: 10.0.0.0/8,172.16.0.0/12,192.168.0.0/16
+      OAUTH2_PROXY_SET_XAUTHREQUEST: "true"
+      OAUTH2_PROXY_PASS_ACCESS_TOKEN: "true"
+      OAUTH2_PROXY_SKIP_PROVIDER_BUTTON: "true"
+      OAUTH2_PROXY_COOKIE_SECURE: "false"
+      OAUTH2_PROXY_COOKIE_EXPIRE: 10m
+      OAUTH2_PROXY_BACKEND_LOGOUT_URL: http://keycloak:8180/realms/online-shop/protocol/openid-connect/logout?id_token_hint={id_token}
+      OAUTH2_PROXY_CUSTOM_TEMPLATES_DIR: /templates
+    volumes:
+      - ./oauth2-proxy/templates:/templates:ro
+    expose:
+      - "4180"
+    depends_on:
+      keycloak:
+        condition: service_healthy
+
+  prometheus:
+    image: prom/prometheus:v3.16.0
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=2d
+      - --storage.tsdb.retention.size=512MB
+      - --enable-feature=exemplar-storage
+    environment:
+      GOMEMLIMIT: 200MiB
+    expose:
+      - "9090"
+    configs:
+      - source: prometheus-targets
+        target: /etc/prometheus/targets.yaml
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    mem_limit: 256m
+
+  tempo:
+    image: grafana/tempo:2.10.10
+    command: ["-config.file=/etc/tempo/tempo.yaml"]
+    environment:
+      GOMEMLIMIT: 200MiB
+    expose:
+      - "3200"
+      - "4318"
+    volumes:
+      - ./tempo/tempo.yaml:/etc/tempo/tempo.yaml:ro
+      - tempo-data:/var/tempo
+    mem_limit: 256m
+
+  loki:
+    image: grafana/loki:3.7.11
+    command: ["-config.file=/etc/loki/loki.yaml"]
+    environment:
+      GOMEMLIMIT: 200MiB
+    expose:
+      - "3100"
+    volumes:
+      - ./loki/loki.yaml:/etc/loki/loki.yaml:ro
+      - loki-data:/loki
+    mem_limit: 256m
+
+  alloy:
+    image: grafana/alloy:v1.22.0
+    command:
+      - run
+      - /etc/alloy/config.alloy
+      - --storage.path=/var/lib/alloy/data
+      - --server.http.listen-addr=0.0.0.0:12345
+      - --disable-reporting
+    environment:
+      GOMEMLIMIT: 150MiB
+    expose:
+      - "4318"
+      - "12345"
+    volumes:
+      - ./alloy/config.alloy:/etc/alloy/config.alloy:ro
+    depends_on:
+      - tempo
+      - loki
+    mem_limit: 200m
+
+  grafana:
+    image: grafana/grafana:13.3.2
+    environment:
+      GRAFANA_CLIENT_SECRET: ${GRAFANA_CLIENT_SECRET:?set GRAFANA_CLIENT_SECRET in .env}
+      GOMEMLIMIT: 256MiB
+    expose:
+      - "3000"
+    volumes:
+      - ./grafana/grafana.ini:/etc/grafana/grafana.ini:ro
+      - ./grafana/provisioning/datasources:/etc/grafana/provisioning/datasources:ro
+      - ./grafana/provisioning/dashboards:/etc/grafana/provisioning/dashboards:ro
+      - ./grafana/dashboards:/etc/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    depends_on:
+      - prometheus
+      - tempo
+      - loki
+    mem_limit: 320m
+
+  nginx:
+    image: nginx:1.29-alpine
+    environment:
+      API_UPSTREAM: http://api:8080
+      AI_UPSTREAM: http://ai:8081
+    ports:
+      - "80:80"
+    volumes:
+      - ./nginx/templates/default.conf.template:/etc/nginx/templates/default.conf.template:ro
+      - ./nginx/templates/backend.conf.template:/etc/nginx/templates/snippets/backend.conf.template:ro
+    depends_on:
+      api:
+        condition: service_healthy
+      ai:
+        condition: service_healthy
+      keycloak:
+        condition: service_healthy
+      oauth2-proxy:
+        condition: service_started
+      grafana:
+        condition: service_started
 
   client:
-    image: bogdandanielioan/agentic-online-shop-client:1.0.0
+    image: bogdandanielioan/agentic-online-shop-client:2.0.0
     ports:
       - "5173:80"
     depends_on:
       - api
       - ai
 
+  client-angular:
+    image: bogdandanielioan/agentic-online-shop-client-angular:2.0.0
+    ports:
+      - "4200:80"
+    depends_on:
+      - api
+
+  client-vue:
+    image: bogdandanielioan/agentic-online-shop-client-vue:2.0.0
+    ports:
+      - "5174:80"
+    depends_on:
+      - api
+
+configs:
+  prometheus-targets:
+    content: |
+      - targets: ["api:8080"]
+      - targets: ["ai:8081"]
+
 volumes:
   mysql-data:
   pgvector-data:
   onnx-cache:
+  keycloak-data:
+  prometheus-data:
+  tempo-data:
+  loki-data:
+  grafana-data:

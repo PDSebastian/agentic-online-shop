@@ -1,0 +1,27 @@
+{{define "error.html"}}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{.StatusCode}} {{.Title}}</title>
+<link rel="stylesheet" href="{{.ProxyPrefix}}/static/css/bulma.min.css">
+</head>
+<body class="has-background-light">
+<section class="section">
+  <div class="box" style="max-width: 600px; margin: 1.25rem auto;">
+    <h1 class="title">{{.StatusCode}} {{.Title}}</h1>
+    {{ if eq .StatusCode 403 }}
+    <p class="block">The API documentation is only for accounts with the ADMIN role.</p>
+    <a class="button is-link" href="/oauth2/switch-account">Sign in with another account</a>
+    {{ else if .Message }}
+    <p class="block">{{.Message}}</p>
+    {{ end }}
+    {{ if .RequestID }}
+    <p class="help mt-4">Request ID: {{.RequestID}}</p>
+    {{ end }}
+  </div>
+</section>
+</body>
+</html>
+{{end}}
