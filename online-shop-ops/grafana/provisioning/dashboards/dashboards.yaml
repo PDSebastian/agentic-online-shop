@@ -1,0 +1,9 @@
+apiVersion: 1
+
+providers:
+  - name: online-shop
+    type: file
+    disableDeletion: true
+    allowUiUpdates: false
+    options:
+      path: /etc/grafana/dashboards
