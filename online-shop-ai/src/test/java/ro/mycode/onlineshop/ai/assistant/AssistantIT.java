@@ -20,7 +20,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import ro.mycode.onlineshop.ai.TestcontainersConfiguration;
 import ro.mycode.onlineshop.ai.assistant.dto.IndexResponse;
 import ro.mycode.onlineshop.ai.assistant.dto.Passage;
-import ro.mycode.onlineshop.ai.security.JwtTestTokens;
+import ro.mycode.onlineshop.ai.support.AuthSupport;
 import ro.mycode.onlineshop.ai.shop.ShopApiClient;
 import ro.mycode.onlineshop.ai.shop.ShopFixtures;
 import ro.mycode.onlineshop.ai.shop.dto.PageResponse;
@@ -29,7 +29,6 @@ import ro.mycode.onlineshop.ai.shop.dto.PageResponse;
 @AutoConfigureMockMvc
 @Import(TestcontainersConfiguration.class)
 @TestPropertySource(properties = {
-        "app.jwt.secret=" + JwtTestTokens.SECRET,
         "app.rag.index-on-startup=false",
         "spring.ai.anthropic.api-key="
 })
@@ -138,7 +137,7 @@ class AssistantIT {
     void askWithoutApiKeyAnswers503() throws Exception {
         // Act + Assert
         mockMvc.perform(post("/api/assistant/ask").contentType(MediaType.APPLICATION_JSON)
-                        .header("Authorization", "Bearer " + JwtTestTokens.customer())
+                        .header("Authorization", "Bearer " + new AuthSupport().customerToken())
                         .content("{\"question\":\"Cât costă livrarea?\"}"))
                 .andExpect(status().isServiceUnavailable())
                 .andExpect(jsonPath("$.detail").value("The assistant is not configured: ANTHROPIC_API_KEY is missing"));
@@ -148,7 +147,7 @@ class AssistantIT {
     void askWithBlankQuestionIsBadRequest() throws Exception {
         // Act + Assert
         mockMvc.perform(post("/api/assistant/ask").contentType(MediaType.APPLICATION_JSON)
-                        .header("Authorization", "Bearer " + JwtTestTokens.customer())
+                        .header("Authorization", "Bearer " + new AuthSupport().customerToken())
                         .content("{\"question\":\" \"}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errors.question").exists());
@@ -157,7 +156,7 @@ class AssistantIT {
     @Test
     void indexAsCustomerIsForbidden() throws Exception {
         // Act + Assert
-        mockMvc.perform(post("/api/assistant/index").header("Authorization", "Bearer " + JwtTestTokens.customer()))
+        mockMvc.perform(post("/api/assistant/index").header("Authorization", "Bearer " + new AuthSupport().customerToken()))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.status").value(403));
     }
@@ -167,7 +166,7 @@ class AssistantIT {
         // Arrange
         when(shopApiClient.searchProducts(null, null, 0))
                 .thenReturn(new PageResponse<>(List.of(ShopFixtures.keyboard()), 0, 12, 1, 1));
-        String admin = JwtTestTokens.token("admin@example.com", "ADMIN", List.of("PRODUCT_WRITE"));
+        String admin = new AuthSupport().adminToken();
 
         // Act + Assert
         mockMvc.perform(post("/api/assistant/index").header("Authorization", "Bearer " + admin))

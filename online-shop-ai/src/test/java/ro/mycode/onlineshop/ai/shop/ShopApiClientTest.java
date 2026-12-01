@@ -15,7 +15,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
-import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
@@ -36,9 +37,9 @@ class ShopApiClientTest {
         RestClient.Builder builder = RestClient.builder();
         server = MockRestServiceServer.bindTo(builder).build();
         client = new ShopApiClient(builder, new AppProperties(
-                new AppProperties.Jwt("0123456789abcdef0123456789abcdef"),
                 new AppProperties.Shop("http://shop"),
-                new AppProperties.Cors(List.of("http://localhost:5173"))),
+                new AppProperties.Cors(List.of("http://localhost:5173")),
+                new AppProperties.Mcp("http://localhost/mcp", "online-shop-mcp")),
                 JsonMapper.builder().build());
     }
 
@@ -80,11 +81,12 @@ class ShopApiClientTest {
     }
 
     @Test
-    void getOrderForwardsTheCallerToken() {
+    void getOrderUsesTheAdminRouteAndForwardsTheCallerToken() {
         // Arrange
         SecurityContextHolder.getContext().setAuthentication(
-                new UsernamePasswordAuthenticationToken("ana@example.com", "the-raw-token", List.of()));
-        server.expect(requestTo("http://shop/api/orders/7"))
+                new JwtAuthenticationToken(Jwt.withTokenValue("the-raw-token").header("alg", "RS256")
+                        .subject("sub-ana").build(), List.of()));
+        server.expect(requestTo("http://shop/api/admin/orders/7"))
                 .andExpect(header("Authorization", "Bearer the-raw-token"))
                 .andRespond(withSuccess("""
                         {"id":7,"status":"NEW","total":10.00,"createdAt":"2026-11-02T09:30:00Z",

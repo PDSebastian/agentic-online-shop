@@ -2,10 +2,12 @@ package ro.mycode.onlineshop.ai.shop;
 
 import java.util.List;
 import java.util.Optional;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.HttpHeaders;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 import ro.mycode.onlineshop.ai.shop.dto.CategoryResponse;
@@ -16,6 +18,7 @@ import ro.mycode.onlineshop.ai.system.AppProperties;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
+@Slf4j
 @Component
 public class ShopApiClient {
 
@@ -36,6 +39,7 @@ public class ShopApiClient {
     }
 
     public PageResponse<ProductResponse> searchProducts(String search, Long categoryId, int page) {
+        log.info("Asking the shop API for products: search={}, categoryId={}, page={}", search, categoryId, page);
         return restClient.get()
                 .uri(uri -> uri.path("/api/products")
                         .queryParamIfPresent("search", Optional.ofNullable(search))
@@ -68,7 +72,7 @@ public class ShopApiClient {
 
     public OrderResponse getOrder(Long id) {
         return restClient.get()
-                .uri("/api/orders/{id}", id)
+                .uri("/api/admin/orders/{id}", id)
                 .header(HttpHeaders.AUTHORIZATION, bearer())
                 .retrieve()
                 .body(OrderResponse.class);
@@ -76,6 +80,6 @@ public class ShopApiClient {
 
     private String bearer() {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-        return "Bearer " + authentication.getCredentials();
+        return "Bearer " + ((JwtAuthenticationToken) authentication).getToken().getTokenValue();
     }
 }
