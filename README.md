@@ -294,7 +294,7 @@ export ADMIN_EMAIL=<email-admin> ADMIN_PASSWORD=<parola-admin>
 npm test                # toate proiectele
 npm run test:clients    # react + angular + vue
 npm run test:api        # fără browser
-npm run report          # raportul HTML (reports/html)
+npm run report          # raportul HTML (reports/html; REPORTS_DIR=<folder> pentru rulări în paralel)
 ```
 
 Pe serverul public (cele patru hosturi sslip.io, înregistrarea de conturi trebuie să fie deschisă în realm; `ASSISTANT=off` nu costă nimic):

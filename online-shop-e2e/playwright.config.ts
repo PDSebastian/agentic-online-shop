@@ -11,9 +11,11 @@ function client(name: string, baseURL: string) {
   }
 }
 
+const reports = process.env['REPORTS_DIR'] ?? 'reports'
+
 export default defineConfig({
   testDir: './tests',
-  outputDir: 'reports/test-results',
+  outputDir: `${reports}/test-results`,
   globalSetup: './src/global-setup.ts',
   fullyParallel: false,
   workers: Number(process.env['WORKERS'] ?? 2),
@@ -23,7 +25,7 @@ export default defineConfig({
   reporter: [
     ['list'],
     ['./reporters/skips.ts'],
-    ['html', { outputFolder: 'reports/html', open: 'never' }],
+    ['html', { outputFolder: `${reports}/html`, open: 'never' }],
   ],
   use: {
     trace: 'retain-on-failure',
