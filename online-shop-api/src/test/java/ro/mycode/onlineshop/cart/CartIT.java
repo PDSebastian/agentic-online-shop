@@ -53,7 +53,7 @@ class CartIT {
         Category category = categoryRepository.save(Category.builder().name("Peripherals").build());
         keyboard = productRepository.save(Product.builder().name("Mechanical Keyboard")
                 .price(new BigDecimal("349.90")).stock(5).category(category).build());
-        customer = AuthSupport.bearer(new AuthSupport(mockMvc).registerCustomer());
+        customer = AuthSupport.bearer(new AuthSupport().customerToken());
     }
 
     private void addToCart(int quantity) throws Exception {
@@ -145,7 +145,7 @@ class CartIT {
     void cartsAreIsolatedPerUser() throws Exception {
         // Arrange
         addToCart(2);
-        String other = AuthSupport.bearer(new AuthSupport(mockMvc).registerCustomer());
+        String other = AuthSupport.bearer(new AuthSupport().otherCustomerToken());
 
         // Act + Assert
         mockMvc.perform(get("/api/cart").header("Authorization", other))
@@ -156,7 +156,7 @@ class CartIT {
     void deletingProductRemovesItFromCarts() throws Exception {
         // Arrange
         addToCart(2);
-        String admin = AuthSupport.bearer(new AuthSupport(mockMvc).adminToken());
+        String admin = AuthSupport.bearer(new AuthSupport().adminToken());
 
         // Act
         mockMvc.perform(delete("/api/products/" + keyboard.getId()).header("Authorization", admin))

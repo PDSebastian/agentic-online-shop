@@ -1,50 +1,50 @@
 package ro.mycode.onlineshop.support;
 
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-
-import com.jayway.jsonpath.JsonPath;
-import java.util.UUID;
 import org.springframework.http.MediaType;
-import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.util.LinkedMultiValueMap;
+import org.springframework.util.MultiValueMap;
+import org.springframework.web.client.RestClient;
+import tools.jackson.databind.JsonNode;
 
 public final class AuthSupport {
 
-    public static final String ADMIN_EMAIL = "admin@onlineshop.local";
-    public static final String ADMIN_PASSWORD = "admin-password-change-me";
-    public static final String CUSTOMER_PASSWORD = "customer-pass-123";
+    public static final String ADMIN_EMAIL = "admin@onlineshop.test";
+    public static final String CUSTOMER_EMAIL = "ana@onlineshop.test";
+    public static final String OTHER_CUSTOMER_EMAIL = "bob@onlineshop.test";
+    public static final String PASSWORD = "test-password-123";
 
-    private final MockMvc mockMvc;
-
-    public AuthSupport(MockMvc mockMvc) {
-        this.mockMvc = mockMvc;
+    public String adminToken() {
+        return token(ADMIN_EMAIL, PASSWORD);
     }
 
-    public String adminToken() throws Exception {
-        return login(ADMIN_EMAIL, ADMIN_PASSWORD);
+    public String customerToken() {
+        return token(CUSTOMER_EMAIL, PASSWORD);
     }
 
-    public String registerCustomer() throws Exception {
-        return registerCustomer("customer-" + UUID.randomUUID() + "@example.com");
+    public String otherCustomerToken() {
+        return token(OTHER_CUSTOMER_EMAIL, PASSWORD);
     }
 
-    public String registerCustomer(String email) throws Exception {
-        String body = """
-                {"email": "%s", "password": "%s", "fullName": "Test Customer"}
-                """.formatted(email, CUSTOMER_PASSWORD);
-        String response = mockMvc.perform(post("/api/auth/register")
-                        .contentType(MediaType.APPLICATION_JSON).content(body))
-                .andReturn().getResponse().getContentAsString();
-        return JsonPath.read(response, "$.token");
+    public String token(String email, String password) {
+        return token(email, password, null);
     }
 
-    public String login(String email, String password) throws Exception {
-        String body = """
-                {"email": "%s", "password": "%s"}
-                """.formatted(email, password);
-        String response = mockMvc.perform(post("/api/auth/login")
-                        .contentType(MediaType.APPLICATION_JSON).content(body))
-                .andReturn().getResponse().getContentAsString();
-        return JsonPath.read(response, "$.token");
+    public String token(String email, String password, String scope) {
+        MultiValueMap<String, String> form = new LinkedMultiValueMap<>();
+        form.add("grant_type", "password");
+        form.add("client_id", "online-shop-cli");
+        form.add("username", email);
+        form.add("password", password);
+        if (scope != null) {
+            form.add("scope", scope);
+        }
+        JsonNode response = RestClient.create().post()
+                .uri(KeycloakTestContainer.issuerUri() + "/protocol/openid-connect/token")
+                .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                .body(form)
+                .retrieve()
+                .body(JsonNode.class);
+        return response.path("access_token").asText();
     }
 
     public static String bearer(String token) {

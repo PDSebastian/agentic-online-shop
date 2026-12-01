@@ -6,9 +6,7 @@ import org.springframework.transaction.annotation.Transactional;
 import ro.mycode.onlineshop.cart.dto.CartResponse;
 import ro.mycode.onlineshop.cart.mapper.CartMapper;
 import ro.mycode.onlineshop.cart.repository.CartRepository;
-import ro.mycode.onlineshop.users.exceptions.UserNotFoundException;
-import ro.mycode.onlineshop.users.model.User;
-import ro.mycode.onlineshop.users.repository.UserRepository;
+import ro.mycode.onlineshop.users.model.CurrentUser;
 
 @Service
 @RequiredArgsConstructor
@@ -16,13 +14,10 @@ import ro.mycode.onlineshop.users.repository.UserRepository;
 public class CartQueryServiceImpl implements CartQueryService {
 
     private final CartRepository cartRepository;
-    private final UserRepository userRepository;
 
     @Override
-    public CartResponse getCart(String email) {
-        User user = userRepository.findByEmail(email)
-                .orElseThrow(() -> new UserNotFoundException(email));
-        return cartRepository.findByUserId(user.getId())
+    public CartResponse getCart(CurrentUser user) {
+        return cartRepository.findByCustomerId(user.id())
                 .map(CartMapper::toResponse)
                 .orElseGet(CartMapper::empty);
     }

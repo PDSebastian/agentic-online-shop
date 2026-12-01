@@ -14,9 +14,7 @@ import ro.mycode.onlineshop.orders.mapper.OrderMapper;
 import ro.mycode.onlineshop.orders.repository.OrderRepository;
 import ro.mycode.onlineshop.orders.repository.OrderSpecifications;
 import ro.mycode.onlineshop.system.PageResponse;
-import ro.mycode.onlineshop.users.exceptions.UserNotFoundException;
-import ro.mycode.onlineshop.users.model.User;
-import ro.mycode.onlineshop.users.repository.UserRepository;
+import ro.mycode.onlineshop.users.model.CurrentUser;
 
 @Service
 @RequiredArgsConstructor
@@ -24,20 +22,24 @@ import ro.mycode.onlineshop.users.repository.UserRepository;
 public class OrderQueryServiceImpl implements OrderQueryService {
 
     private final OrderRepository orderRepository;
-    private final UserRepository userRepository;
 
     @Override
-    public List<OrderResponse> findAllByUser(String email) {
-        User user = findUser(email);
-        return orderRepository.findAllByUserIdOrderByCreatedAtDescIdDesc(user.getId()).stream()
+    public List<OrderResponse> findAllByUser(CurrentUser user) {
+        return orderRepository.findAllByCustomerIdOrderByCreatedAtDescIdDesc(user.id()).stream()
                 .map(OrderMapper::toResponse)
                 .toList();
     }
 
     @Override
-    public OrderResponse findByIdForUser(String email, Long id) {
-        User user = findUser(email);
-        return orderRepository.findByIdAndUserId(id, user.getId())
+    public OrderResponse findByIdForUser(CurrentUser user, Long id) {
+        return orderRepository.findByIdAndCustomerId(id, user.id())
+                .map(OrderMapper::toResponse)
+                .orElseThrow(() -> new OrderNotFoundException(id));
+    }
+
+    @Override
+    public OrderResponse findById(Long id) {
+        return orderRepository.findById(id)
                 .map(OrderMapper::toResponse)
                 .orElseThrow(() -> new OrderNotFoundException(id));
     }
@@ -49,10 +51,5 @@ public class OrderQueryServiceImpl implements OrderQueryService {
         return PageResponse.from(orderRepository
                 .findAll(OrderSpecifications.hasStatus(request.status()), pageable)
                 .map(OrderMapper::toResponse));
-    }
-
-    private User findUser(String email) {
-        return userRepository.findByEmail(email)
-                .orElseThrow(() -> new UserNotFoundException(email));
     }
 }

@@ -15,9 +15,7 @@ import ro.mycode.onlineshop.cart.model.Cart;
 import ro.mycode.onlineshop.cart.model.CartItem;
 import ro.mycode.onlineshop.cart.repository.CartRepository;
 import ro.mycode.onlineshop.products.ProductFixtures;
-import ro.mycode.onlineshop.users.model.Role;
-import ro.mycode.onlineshop.users.model.User;
-import ro.mycode.onlineshop.users.repository.UserRepository;
+import ro.mycode.onlineshop.users.model.CurrentUser;
 
 @ExtendWith(MockitoExtension.class)
 class CartQueryServiceTest {
@@ -25,22 +23,18 @@ class CartQueryServiceTest {
     @Mock
     private CartRepository cartRepository;
 
-    @Mock
-    private UserRepository userRepository;
-
     @InjectMocks
     private CartQueryServiceImpl cartQueryService;
 
-    private final User user = User.builder().id(7L).email("ana@example.com").role(Role.CUSTOMER).build();
+    private final CurrentUser user = new CurrentUser("sub-ana", "ana@example.com", "Ana Pop");
 
     @Test
     void getCartReturnsEmptyCartWhenUserHasNone() {
         // Arrange
-        when(userRepository.findByEmail("ana@example.com")).thenReturn(Optional.of(user));
-        when(cartRepository.findByUserId(7L)).thenReturn(Optional.empty());
+        when(cartRepository.findByCustomerId("sub-ana")).thenReturn(Optional.empty());
 
         // Act
-        CartResponse cart = cartQueryService.getCart("ana@example.com");
+        CartResponse cart = cartQueryService.getCart(user);
 
         // Assert
         assertThat(cart.items()).isEmpty();
@@ -50,14 +44,13 @@ class CartQueryServiceTest {
     @Test
     void getCartReturnsItemsWithLineTotalsAndTotal() {
         // Arrange
-        Cart cart = Cart.builder().id(1L).user(user).items(new ArrayList<>()).build();
+        Cart cart = Cart.builder().id(1L).customerId(user.id()).items(new ArrayList<>()).build();
         cart.getItems().add(CartItem.builder().cart(cart).product(ProductFixtures.keyboard(1L)).quantity(2).build());
         cart.getItems().add(CartItem.builder().cart(cart).product(ProductFixtures.mouse(2L)).quantity(1).build());
-        when(userRepository.findByEmail("ana@example.com")).thenReturn(Optional.of(user));
-        when(cartRepository.findByUserId(7L)).thenReturn(Optional.of(cart));
+        when(cartRepository.findByCustomerId("sub-ana")).thenReturn(Optional.of(cart));
 
         // Act
-        CartResponse response = cartQueryService.getCart("ana@example.com");
+        CartResponse response = cartQueryService.getCart(user);
 
         // Assert
         assertThat(response.items()).hasSize(2);

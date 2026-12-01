@@ -7,5 +7,6 @@ public enum Permission {
     PRODUCT_WRITE,
     CATEGORY_WRITE,
     ORDER_READ_ALL,
-    ORDER_MANAGE
+    ORDER_MANAGE,
+    API_DOCS_READ
 }

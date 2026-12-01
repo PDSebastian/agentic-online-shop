@@ -31,9 +31,7 @@ import ro.mycode.onlineshop.orders.repository.OrderRepository;
 import ro.mycode.onlineshop.products.ProductFixtures;
 import ro.mycode.onlineshop.products.model.Product;
 import ro.mycode.onlineshop.products.repository.ProductRepository;
-import ro.mycode.onlineshop.users.model.Role;
-import ro.mycode.onlineshop.users.model.User;
-import ro.mycode.onlineshop.users.repository.UserRepository;
+import ro.mycode.onlineshop.users.model.CurrentUser;
 
 @ExtendWith(MockitoExtension.class)
 class OrderCommandServiceTest {
@@ -47,22 +45,19 @@ class OrderCommandServiceTest {
     @Mock
     private ProductRepository productRepository;
 
-    @Mock
-    private UserRepository userRepository;
-
     @InjectMocks
     private OrderCommandServiceImpl orderCommandService;
 
-    private final User user = User.builder().id(7L).email("ana@example.com").role(Role.CUSTOMER).build();
+    private final CurrentUser user = new CurrentUser("sub-ana", "ana@example.com", "Ana Pop");
 
     private Cart cartWith(Product product, int quantity) {
-        Cart cart = Cart.builder().id(1L).user(user).items(new ArrayList<>()).build();
+        Cart cart = Cart.builder().id(1L).customerId(user.id()).items(new ArrayList<>()).build();
         cart.getItems().add(CartItem.builder().cart(cart).product(product).quantity(quantity).build());
         return cart;
     }
 
     private Order orderWith(OrderStatus status, Long productId, int quantity) {
-        Order order = Order.builder().id(3L).user(user).status(status).total(new BigDecimal("699.80"))
+        Order order = Order.builder().id(3L).customerId(user.id()).customerEmail(user.email()).customerName(user.fullName()).status(status).total(new BigDecimal("699.80"))
                 .items(new ArrayList<>()).build();
         order.getItems().add(OrderItem.builder().order(order).productId(productId)
                 .productName("Mechanical Keyboard").unitPrice(new BigDecimal("349.90")).quantity(quantity).build());
@@ -74,13 +69,12 @@ class OrderCommandServiceTest {
         // Arrange
         Product keyboard = ProductFixtures.keyboard(1L);
         Cart cart = cartWith(keyboard, 2);
-        when(userRepository.findByEmail("ana@example.com")).thenReturn(Optional.of(user));
-        when(cartRepository.findWithItemsByUserId(7L)).thenReturn(Optional.of(cart));
+        when(cartRepository.findWithItemsByCustomerId("sub-ana")).thenReturn(Optional.of(cart));
         when(productRepository.findAllByIdForUpdate(List.of(1L))).thenReturn(List.of(keyboard));
         when(orderRepository.save(any(Order.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         // Act
-        OrderResponse order = orderCommandService.place("ana@example.com");
+        OrderResponse order = orderCommandService.place(user);
 
         // Assert
         assertThat(order.status()).isEqualTo(OrderStatus.NEW);
@@ -95,11 +89,10 @@ class OrderCommandServiceTest {
     @Test
     void placeThrowsWhenUserHasNoCart() {
         // Arrange
-        when(userRepository.findByEmail("ana@example.com")).thenReturn(Optional.of(user));
-        when(cartRepository.findWithItemsByUserId(7L)).thenReturn(Optional.empty());
+        when(cartRepository.findWithItemsByCustomerId("sub-ana")).thenReturn(Optional.empty());
 
         // Act + Assert
-        assertThatThrownBy(() -> orderCommandService.place("ana@example.com"))
+        assertThatThrownBy(() -> orderCommandService.place(user))
                 .isInstanceOf(EmptyCartException.class)
                 .hasMessage("Cannot place an order with an empty cart");
     }
@@ -107,12 +100,11 @@ class OrderCommandServiceTest {
     @Test
     void placeThrowsWhenCartHasNoItems() {
         // Arrange
-        Cart emptyCart = Cart.builder().id(1L).user(user).items(new ArrayList<>()).build();
-        when(userRepository.findByEmail("ana@example.com")).thenReturn(Optional.of(user));
-        when(cartRepository.findWithItemsByUserId(7L)).thenReturn(Optional.of(emptyCart));
+        Cart emptyCart = Cart.builder().id(1L).customerId(user.id()).items(new ArrayList<>()).build();
+        when(cartRepository.findWithItemsByCustomerId("sub-ana")).thenReturn(Optional.of(emptyCart));
 
         // Act + Assert
-        assertThatThrownBy(() -> orderCommandService.place("ana@example.com"))
+        assertThatThrownBy(() -> orderCommandService.place(user))
                 .isInstanceOf(EmptyCartException.class);
         verify(orderRepository, never()).save(any(Order.class));
     }
@@ -122,12 +114,11 @@ class OrderCommandServiceTest {
         // Arrange
         Product keyboard = ProductFixtures.keyboard(1L);
         Cart cart = cartWith(keyboard, 13);
-        when(userRepository.findByEmail("ana@example.com")).thenReturn(Optional.of(user));
-        when(cartRepository.findWithItemsByUserId(7L)).thenReturn(Optional.of(cart));
+        when(cartRepository.findWithItemsByCustomerId("sub-ana")).thenReturn(Optional.of(cart));
         when(productRepository.findAllByIdForUpdate(List.of(1L))).thenReturn(List.of(keyboard));
 
         // Act + Assert
-        assertThatThrownBy(() -> orderCommandService.place("ana@example.com"))
+        assertThatThrownBy(() -> orderCommandService.place(user))
                 .isInstanceOf(InsufficientStockException.class)
                 .hasMessage("Insufficient stock for product 'Mechanical Keyboard': requested 13, available 12");
         assertThat(keyboard.getStock()).isEqualTo(12);

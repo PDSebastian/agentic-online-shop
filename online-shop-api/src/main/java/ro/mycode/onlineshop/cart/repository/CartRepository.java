@@ -8,8 +8,8 @@ import ro.mycode.onlineshop.cart.model.Cart;
 public interface CartRepository extends JpaRepository<Cart, Long> {
 
     @EntityGraph(attributePaths = {"items", "items.product"})
-    Optional<Cart> findByUserId(Long userId);
+    Optional<Cart> findByCustomerId(String customerId);
 
     @EntityGraph(attributePaths = "items")
-    Optional<Cart> findWithItemsByUserId(Long userId);
+    Optional<Cart> findWithItemsByCustomerId(String customerId);
 }

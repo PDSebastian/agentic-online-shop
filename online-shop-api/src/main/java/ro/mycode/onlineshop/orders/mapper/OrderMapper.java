@@ -17,7 +17,7 @@ public final class OrderMapper {
                 order.getStatus(),
                 order.getTotal(),
                 order.getCreatedAt(),
-                order.getUser().getEmail(),
+                order.getCustomerEmail(),
                 order.getItems().stream().map(OrderMapper::toItemResponse).toList());
     }
 

@@ -27,9 +27,7 @@ import ro.mycode.onlineshop.orders.model.Order;
 import ro.mycode.onlineshop.orders.model.OrderStatus;
 import ro.mycode.onlineshop.orders.repository.OrderRepository;
 import ro.mycode.onlineshop.system.PageResponse;
-import ro.mycode.onlineshop.users.model.Role;
-import ro.mycode.onlineshop.users.model.User;
-import ro.mycode.onlineshop.users.repository.UserRepository;
+import ro.mycode.onlineshop.users.model.CurrentUser;
 
 @ExtendWith(MockitoExtension.class)
 class OrderQueryServiceTest {
@@ -37,27 +35,23 @@ class OrderQueryServiceTest {
     @Mock
     private OrderRepository orderRepository;
 
-    @Mock
-    private UserRepository userRepository;
-
     @InjectMocks
     private OrderQueryServiceImpl orderQueryService;
 
-    private final User user = User.builder().id(7L).email("ana@example.com").role(Role.CUSTOMER).build();
+    private final CurrentUser user = new CurrentUser("sub-ana", "ana@example.com", "Ana Pop");
 
     private Order order(Long id) {
-        return Order.builder().id(id).user(user).status(OrderStatus.NEW).total(new BigDecimal("10.00"))
+        return Order.builder().id(id).customerId(user.id()).customerEmail(user.email()).customerName(user.fullName()).status(OrderStatus.NEW).total(new BigDecimal("10.00"))
                 .items(new ArrayList<>()).build();
     }
 
     @Test
     void findAllByUserReturnsRepositoryOrder() {
         // Arrange
-        when(userRepository.findByEmail("ana@example.com")).thenReturn(Optional.of(user));
-        when(orderRepository.findAllByUserIdOrderByCreatedAtDescIdDesc(7L)).thenReturn(List.of(order(2L), order(1L)));
+        when(orderRepository.findAllByCustomerIdOrderByCreatedAtDescIdDesc("sub-ana")).thenReturn(List.of(order(2L), order(1L)));
 
         // Act
-        List<OrderResponse> orders = orderQueryService.findAllByUser("ana@example.com");
+        List<OrderResponse> orders = orderQueryService.findAllByUser(user);
 
         // Assert
         assertThat(orders).extracting(OrderResponse::id).containsExactly(2L, 1L);
@@ -66,11 +60,34 @@ class OrderQueryServiceTest {
     @Test
     void findByIdForUserThrowsWhenOrderBelongsToSomeoneElse() {
         // Arrange
-        when(userRepository.findByEmail("ana@example.com")).thenReturn(Optional.of(user));
-        when(orderRepository.findByIdAndUserId(5L, 7L)).thenReturn(Optional.empty());
+        when(orderRepository.findByIdAndCustomerId(5L, "sub-ana")).thenReturn(Optional.empty());
 
         // Act + Assert
-        assertThatThrownBy(() -> orderQueryService.findByIdForUser("ana@example.com", 5L))
+        assertThatThrownBy(() -> orderQueryService.findByIdForUser(user, 5L))
+                .isInstanceOf(OrderNotFoundException.class)
+                .hasMessage("Order with id 5 was not found");
+    }
+
+    @Test
+    void findByIdReturnsAnyCustomersOrder() {
+        // Arrange
+        when(orderRepository.findById(5L)).thenReturn(Optional.of(order(5L)));
+
+        // Act
+        OrderResponse found = orderQueryService.findById(5L);
+
+        // Assert
+        assertThat(found.id()).isEqualTo(5L);
+        assertThat(found.customerEmail()).isEqualTo("ana@example.com");
+    }
+
+    @Test
+    void findByIdThrowsWhenOrderDoesNotExist() {
+        // Arrange
+        when(orderRepository.findById(5L)).thenReturn(Optional.empty());
+
+        // Act + Assert
+        assertThatThrownBy(() -> orderQueryService.findById(5L))
                 .isInstanceOf(OrderNotFoundException.class)
                 .hasMessage("Order with id 5 was not found");
     }

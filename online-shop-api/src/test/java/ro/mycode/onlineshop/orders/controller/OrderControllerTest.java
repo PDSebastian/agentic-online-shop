@@ -10,7 +10,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.math.BigDecimal;
-import java.security.Principal;
 import java.time.Instant;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -18,9 +17,11 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.http.MediaType;
-import org.springframework.security.authentication.TestingAuthenticationToken;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import ro.mycode.onlineshop.support.JwtFixtures;
+import ro.mycode.onlineshop.users.model.CurrentUser;
 import ro.mycode.onlineshop.orders.dto.OrderItemResponse;
 import ro.mycode.onlineshop.orders.dto.OrderResponse;
 import ro.mycode.onlineshop.orders.dto.OrderSearchRequest;
@@ -37,7 +38,9 @@ import ro.mycode.onlineshop.system.PageResponse;
 @AutoConfigureMockMvc(addFilters = false)
 class OrderControllerTest {
 
-    private static final Principal ANA = new TestingAuthenticationToken("ana@example.com", null);
+    private static final JwtAuthenticationToken ANA = JwtFixtures.customer();
+
+    private static final CurrentUser ANA_USER = CurrentUser.from(ANA.getToken());
 
     @Autowired
     private MockMvc mockMvc;
@@ -57,7 +60,7 @@ class OrderControllerTest {
     @Test
     void placeReturns201WithLocation() throws Exception {
         // Arrange
-        when(orderCommandService.place("ana@example.com")).thenReturn(orderResponse(OrderStatus.NEW));
+        when(orderCommandService.place(ANA_USER)).thenReturn(orderResponse(OrderStatus.NEW));
 
         // Act + Assert
         mockMvc.perform(post("/api/orders").principal(ANA))
@@ -70,7 +73,7 @@ class OrderControllerTest {
     @Test
     void placeReturns409WhenCartIsEmpty() throws Exception {
         // Arrange
-        when(orderCommandService.place("ana@example.com")).thenThrow(new EmptyCartException());
+        when(orderCommandService.place(ANA_USER)).thenThrow(new EmptyCartException());
 
         // Act + Assert
         mockMvc.perform(post("/api/orders").principal(ANA))
@@ -81,7 +84,7 @@ class OrderControllerTest {
     @Test
     void placeReturns409WhenStockIsInsufficient() throws Exception {
         // Arrange
-        when(orderCommandService.place("ana@example.com"))
+        when(orderCommandService.place(ANA_USER))
                 .thenThrow(new InsufficientStockException("Mechanical Keyboard", 1, 5));
 
         // Act + Assert
@@ -92,7 +95,7 @@ class OrderControllerTest {
     @Test
     void findAllReturnsOrdersOfCurrentUser() throws Exception {
         // Arrange
-        when(orderQueryService.findAllByUser("ana@example.com")).thenReturn(List.of(orderResponse(OrderStatus.NEW)));
+        when(orderQueryService.findAllByUser(ANA_USER)).thenReturn(List.of(orderResponse(OrderStatus.NEW)));
 
         // Act + Assert
         mockMvc.perform(get("/api/orders").principal(ANA))
@@ -103,7 +106,7 @@ class OrderControllerTest {
     @Test
     void findByIdReturns404WhenOrderIsNotTheirs() throws Exception {
         // Arrange
-        when(orderQueryService.findByIdForUser("ana@example.com", 9L)).thenThrow(new OrderNotFoundException(9L));
+        when(orderQueryService.findByIdForUser(ANA_USER, 9L)).thenThrow(new OrderNotFoundException(9L));
 
         // Act + Assert
         mockMvc.perform(get("/api/orders/9").principal(ANA))
@@ -121,6 +124,36 @@ class OrderControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content[0].status").value("PAID"))
                 .andExpect(jsonPath("$.totalElements").value(1));
+    }
+
+    @Test
+    void adminFindByIdReturnsAnyOrder() throws Exception {
+        // Arrange
+        when(orderQueryService.findById(3L)).thenReturn(orderResponse(OrderStatus.PAID));
+
+        // Act + Assert
+        mockMvc.perform(get("/api/admin/orders/3"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(3))
+                .andExpect(jsonPath("$.customerEmail").value("ana@example.com"));
+    }
+
+    @Test
+    void adminFindByIdReturns404WhenOrderDoesNotExist() throws Exception {
+        // Arrange
+        when(orderQueryService.findById(9L)).thenThrow(new OrderNotFoundException(9L));
+
+        // Act + Assert
+        mockMvc.perform(get("/api/admin/orders/9"))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void adminFindByIdReturns400WhenIdIsNotANumber() throws Exception {
+        // Act + Assert
+        mockMvc.perform(get("/api/admin/orders/abc"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.id").value("Invalid value 'abc'"));
     }
 
     @Test

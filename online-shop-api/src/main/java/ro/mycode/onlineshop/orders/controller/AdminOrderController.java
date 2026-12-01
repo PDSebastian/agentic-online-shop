@@ -30,6 +30,12 @@ public class AdminOrderController {
         return orderQueryService.search(request);
     }
 
+    @GetMapping("/{id}")
+    @PreAuthorize("hasAuthority('ORDER_READ_ALL')")
+    public OrderResponse findById(@PathVariable Long id) {
+        return orderQueryService.findById(id);
+    }
+
     @PatchMapping("/{id}/status")
     @PreAuthorize("hasAuthority('ORDER_MANAGE')")
     public OrderResponse updateStatus(@PathVariable Long id, @Valid @RequestBody UpdateOrderStatusRequest request) {

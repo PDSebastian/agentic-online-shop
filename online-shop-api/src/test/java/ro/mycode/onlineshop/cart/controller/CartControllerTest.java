@@ -13,16 +13,17 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.math.BigDecimal;
-import java.security.Principal;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.http.MediaType;
-import org.springframework.security.authentication.TestingAuthenticationToken;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import ro.mycode.onlineshop.support.JwtFixtures;
+import ro.mycode.onlineshop.users.model.CurrentUser;
 import ro.mycode.onlineshop.cart.dto.AddCartItemRequest;
 import ro.mycode.onlineshop.cart.dto.CartItemResponse;
 import ro.mycode.onlineshop.cart.dto.CartResponse;
@@ -36,7 +37,9 @@ import ro.mycode.onlineshop.products.exceptions.ProductNotFoundException;
 @AutoConfigureMockMvc(addFilters = false)
 class CartControllerTest {
 
-    private static final Principal ANA = new TestingAuthenticationToken("ana@example.com", null);
+    private static final JwtAuthenticationToken ANA = JwtFixtures.customer();
+
+    private static final CurrentUser ANA_USER = CurrentUser.from(ANA.getToken());
 
     @Autowired
     private MockMvc mockMvc;
@@ -56,7 +59,7 @@ class CartControllerTest {
     @Test
     void getCartReturns200WithItemsAndTotal() throws Exception {
         // Arrange
-        when(cartQueryService.getCart("ana@example.com")).thenReturn(cartResponse());
+        when(cartQueryService.getCart(ANA_USER)).thenReturn(cartResponse());
 
         // Act + Assert
         mockMvc.perform(get("/api/cart").principal(ANA))
@@ -69,7 +72,7 @@ class CartControllerTest {
     @Test
     void addItemReturns200WithCart() throws Exception {
         // Arrange
-        when(cartCommandService.addItem(eq("ana@example.com"), any(AddCartItemRequest.class))).thenReturn(cartResponse());
+        when(cartCommandService.addItem(eq(ANA_USER), any(AddCartItemRequest.class))).thenReturn(cartResponse());
 
         // Act + Assert
         mockMvc.perform(post("/api/cart/items").principal(ANA).contentType(MediaType.APPLICATION_JSON)
@@ -81,7 +84,7 @@ class CartControllerTest {
     @Test
     void addItemReturns404WhenProductIsMissing() throws Exception {
         // Arrange
-        when(cartCommandService.addItem(eq("ana@example.com"), any(AddCartItemRequest.class)))
+        when(cartCommandService.addItem(eq(ANA_USER), any(AddCartItemRequest.class)))
                 .thenThrow(new ProductNotFoundException(99L));
 
         // Act + Assert
@@ -102,7 +105,7 @@ class CartControllerTest {
     @Test
     void updateItemReturns200WithCart() throws Exception {
         // Arrange
-        when(cartCommandService.updateItem(eq("ana@example.com"), eq(1L), any(UpdateCartItemRequest.class)))
+        when(cartCommandService.updateItem(eq(ANA_USER), eq(1L), any(UpdateCartItemRequest.class)))
                 .thenReturn(cartResponse());
 
         // Act + Assert
@@ -116,13 +119,13 @@ class CartControllerTest {
         // Act + Assert
         mockMvc.perform(delete("/api/cart/items/1").principal(ANA))
                 .andExpect(status().isNoContent());
-        verify(cartCommandService).removeItem("ana@example.com", 1L);
+        verify(cartCommandService).removeItem(ANA_USER, 1L);
     }
 
     @Test
     void removeItemReturns404WhenProductIsNotInCart() throws Exception {
         // Arrange
-        doThrow(new CartItemNotFoundException(5L)).when(cartCommandService).removeItem("ana@example.com", 5L);
+        doThrow(new CartItemNotFoundException(5L)).when(cartCommandService).removeItem(ANA_USER, 5L);
 
         // Act + Assert
         mockMvc.perform(delete("/api/cart/items/5").principal(ANA))

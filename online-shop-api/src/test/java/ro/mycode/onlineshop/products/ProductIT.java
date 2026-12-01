@@ -48,7 +48,7 @@ class ProductIT {
 
     @BeforeEach
     void cleanDatabase() throws Exception {
-        auth = new AuthSupport(mockMvc);
+        auth = new AuthSupport();
         adminToken = AuthSupport.bearer(auth.adminToken());
         productRepository.deleteAll();
         categoryRepository.deleteAll();
@@ -205,7 +205,7 @@ class ProductIT {
     @Test
     void writeReturns403ForCustomer() throws Exception {
         // Arrange
-        String customerToken = AuthSupport.bearer(auth.registerCustomer());
+        String customerToken = AuthSupport.bearer(auth.customerToken());
 
         // Act + Assert
         mockMvc.perform(post("/api/products").header("Authorization", customerToken)

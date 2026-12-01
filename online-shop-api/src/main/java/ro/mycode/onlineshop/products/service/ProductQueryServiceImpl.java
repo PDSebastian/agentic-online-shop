@@ -1,6 +1,7 @@
 package ro.mycode.onlineshop.products.service;
 
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -17,6 +18,7 @@ import ro.mycode.onlineshop.products.repository.ProductRepository;
 import ro.mycode.onlineshop.products.repository.ProductSpecifications;
 import ro.mycode.onlineshop.system.PageResponse;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
@@ -26,6 +28,7 @@ public class ProductQueryServiceImpl implements ProductQueryService {
 
     @Override
     public PageResponse<ProductResponse> search(ProductSearchRequest request) {
+        log.info("Searching products: search={}, categoryId={}, page={}", request.search(), request.categoryId(), request.page());
         Specification<Product> specification = Specification
                 .where(ProductSpecifications.hasCategory(request.categoryId()))
                 .and(ProductSpecifications.nameContains(request.search()));

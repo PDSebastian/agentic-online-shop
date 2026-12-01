@@ -59,11 +59,11 @@ class OrderIT {
     @BeforeEach
     void setUp() throws Exception {
         new DatabaseCleaner(jdbcTemplate).clean();
-        auth = new AuthSupport(mockMvc);
+        auth = new AuthSupport();
         Category category = categoryRepository.save(Category.builder().name("Peripherals").build());
         keyboard = productRepository.save(Product.builder().name("Mechanical Keyboard")
                 .price(new BigDecimal("349.90")).stock(5).category(category).build());
-        customer = AuthSupport.bearer(auth.registerCustomer());
+        customer = AuthSupport.bearer(auth.customerToken());
         admin = AuthSupport.bearer(auth.adminToken());
     }
 
@@ -161,7 +161,7 @@ class OrderIT {
         // Arrange
         addToCart(customer, 1);
         long orderId = placeOrder(customer);
-        String other = AuthSupport.bearer(auth.registerCustomer());
+        String other = AuthSupport.bearer(auth.otherCustomerToken());
 
         // Act + Assert
         mockMvc.perform(get("/api/orders/" + orderId).header("Authorization", other))
@@ -190,6 +190,8 @@ class OrderIT {
         // Act + Assert
         mockMvc.perform(get("/api/admin/orders").header("Authorization", customer))
                 .andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/admin/orders/1").header("Authorization", customer))
+                .andExpect(status().isForbidden());
         mockMvc.perform(patch("/api/admin/orders/1/status").header("Authorization", customer)
                         .contentType(MediaType.APPLICATION_JSON).content("{\"status\": \"PAID\"}"))
                 .andExpect(status().isForbidden());
@@ -202,6 +204,25 @@ class OrderIT {
                 .andExpect(status().isUnauthorized());
         mockMvc.perform(get("/api/admin/orders"))
                 .andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/api/admin/orders/1"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void adminReadsAnyCustomersOrderWhileCustomerRouteStaysOwnOnly() throws Exception {
+        // Arrange
+        addToCart(customer, 1);
+        long orderId = placeOrder(customer);
+
+        // Act + Assert
+        mockMvc.perform(get("/api/admin/orders/" + orderId).header("Authorization", admin))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(orderId))
+                .andExpect(jsonPath("$.customerEmail").isNotEmpty());
+        mockMvc.perform(get("/api/orders/" + orderId).header("Authorization", admin))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(get("/api/admin/orders/999999").header("Authorization", admin))
+                .andExpect(status().isNotFound());
     }
 
     @Test

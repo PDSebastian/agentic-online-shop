@@ -24,9 +24,7 @@ import ro.mycode.onlineshop.orders.model.OrderStatus;
 import ro.mycode.onlineshop.orders.repository.OrderRepository;
 import ro.mycode.onlineshop.products.model.Product;
 import ro.mycode.onlineshop.products.repository.ProductRepository;
-import ro.mycode.onlineshop.users.exceptions.UserNotFoundException;
-import ro.mycode.onlineshop.users.model.User;
-import ro.mycode.onlineshop.users.repository.UserRepository;
+import ro.mycode.onlineshop.users.model.CurrentUser;
 
 @Service
 @RequiredArgsConstructor
@@ -36,19 +34,22 @@ public class OrderCommandServiceImpl implements OrderCommandService {
     private final OrderRepository orderRepository;
     private final CartRepository cartRepository;
     private final ProductRepository productRepository;
-    private final UserRepository userRepository;
 
     @Override
-    public OrderResponse place(String email) {
-        User user = userRepository.findByEmail(email)
-                .orElseThrow(() -> new UserNotFoundException(email));
-        Cart cart = cartRepository.findWithItemsByUserId(user.getId())
+    public OrderResponse place(CurrentUser user) {
+        Cart cart = cartRepository.findWithItemsByCustomerId(user.id())
                 .filter(found -> !found.getItems().isEmpty())
                 .orElseThrow(EmptyCartException::new);
         Map<Long, Product> products = lockProducts(
                 cart.getItems().stream().map(item -> item.getProduct().getId()).toList());
 
-        Order order = Order.builder().user(user).status(OrderStatus.NEW).total(BigDecimal.ZERO).build();
+        Order order = Order.builder()
+                .customerId(user.id())
+                .customerEmail(user.email())
+                .customerName(user.fullName())
+                .status(OrderStatus.NEW)
+                .total(BigDecimal.ZERO)
+                .build();
         for (CartItem cartItem : cart.getItems()) {
             Product product = products.get(cartItem.getProduct().getId());
             if (product.getStock() < cartItem.getQuantity()) {
