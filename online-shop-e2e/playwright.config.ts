@@ -3,15 +3,20 @@ import { env } from './src/env.ts'
 
 const desktop = devices['Desktop Chrome']
 
+const reports = process.env['REPORTS_DIR'] ?? 'reports'
+
+function results(name: string) {
+  return `${reports}/test-results-${name}`
+}
+
 function client(name: string, baseURL: string) {
   return {
     name,
     testDir: './tests/client',
+    outputDir: results(name),
     use: { ...desktop, baseURL },
   }
 }
-
-const reports = process.env['REPORTS_DIR'] ?? 'reports'
 
 export default defineConfig({
   testDir: './tests',
@@ -39,11 +44,13 @@ export default defineConfig({
     {
       name: 'ui',
       testDir: './tests/ui',
+      outputDir: results('ui'),
       use: { ...desktop, baseURL: env.shop },
     },
     {
       name: 'api',
       testDir: './tests/api',
+      outputDir: results('api'),
     },
   ],
 })
