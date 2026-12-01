@@ -63,6 +63,7 @@ services:
       - "443:443"
     volumes:
       - ./nginx/templates/server.conf.template:/etc/nginx/templates/default.conf.template:ro
+      - ./nginx/templates/security-headers.conf.template:/etc/nginx/templates/snippets/security-headers.conf.template:ro
       - tls:/etc/nginx/tls:ro
       - acme-webroot:/var/www/certbot:ro
     depends_on:

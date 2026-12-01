@@ -3,6 +3,7 @@ name: online-shop
 services:
   mysql:
     image: mysql:8.4
+    restart: unless-stopped
     environment:
       MYSQL_DATABASE: online_shop
       MYSQL_USER: ${DB_USERNAME}
@@ -20,6 +21,7 @@ services:
 
   keycloak:
     image: quay.io/keycloak/keycloak:26.4
+    restart: unless-stopped
     command: start-dev --http-port 8180 --import-realm
     environment:
       KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN}
@@ -48,6 +50,7 @@ services:
 
   api:
     image: bogdandanielioan/agentic-online-shop-api:2.0.0
+    restart: unless-stopped
     environment:
       DB_URL: jdbc:mysql://mysql:3306/online_shop
       DB_USERNAME: ${DB_USERNAME}
@@ -76,6 +79,7 @@ services:
 
   pgvector:
     image: pgvector/pgvector:pg17
+    restart: unless-stopped
     environment:
       POSTGRES_DB: online_shop_ai
       POSTGRES_USER: ${AI_DB_USERNAME}
@@ -92,6 +96,7 @@ services:
 
   ai:
     image: bogdandanielioan/agentic-online-shop-ai:2.0.0
+    restart: unless-stopped
     environment:
       DB_URL: jdbc:postgresql://pgvector:5432/online_shop_ai
       DB_USERNAME: ${AI_DB_USERNAME}
@@ -126,6 +131,7 @@ services:
 
   oauth2-proxy:
     image: quay.io/oauth2-proxy/oauth2-proxy:v7.15.6
+    restart: unless-stopped
     environment:
       OAUTH2_PROXY_PROVIDER: keycloak-oidc
       OAUTH2_PROXY_CLIENT_ID: online-shop-docs
@@ -161,6 +167,7 @@ services:
 
   prometheus:
     image: prom/prometheus:v3.16.0
+    restart: unless-stopped
     command:
       - --config.file=/etc/prometheus/prometheus.yml
       - --storage.tsdb.path=/prometheus
@@ -181,6 +188,7 @@ services:
 
   tempo:
     image: grafana/tempo:2.10.10
+    restart: unless-stopped
     command: ["-config.file=/etc/tempo/tempo.yaml"]
     environment:
       GOMEMLIMIT: 200MiB
@@ -194,6 +202,7 @@ services:
 
   loki:
     image: grafana/loki:3.7.11
+    restart: unless-stopped
     command: ["-config.file=/etc/loki/loki.yaml"]
     environment:
       GOMEMLIMIT: 200MiB
@@ -206,6 +215,7 @@ services:
 
   alloy:
     image: grafana/alloy:v1.22.0
+    restart: unless-stopped
     command:
       - run
       - /etc/alloy/config.alloy
@@ -226,6 +236,7 @@ services:
 
   grafana:
     image: grafana/grafana:13.3.2
+    restart: unless-stopped
     environment:
       GRAFANA_CLIENT_SECRET: ${GRAFANA_CLIENT_SECRET:?set GRAFANA_CLIENT_SECRET in .env}
       GOMEMLIMIT: 400MiB
@@ -245,6 +256,7 @@ services:
 
   nginx:
     image: nginx:1.29-alpine
+    restart: unless-stopped
     environment:
       API_UPSTREAM: http://api:8080
       AI_UPSTREAM: http://ai:8081
@@ -267,6 +279,7 @@ services:
 
   client:
     image: bogdandanielioan/agentic-online-shop-client:2.0.0
+    restart: unless-stopped
     ports:
       - "5173:80"
     depends_on:
@@ -275,6 +288,7 @@ services:
 
   client-angular:
     image: bogdandanielioan/agentic-online-shop-client-angular:2.0.0
+    restart: unless-stopped
     ports:
       - "4200:80"
     depends_on:
@@ -282,6 +296,7 @@ services:
 
   client-vue:
     image: bogdandanielioan/agentic-online-shop-client-vue:2.0.0
+    restart: unless-stopped
     ports:
       - "5174:80"
     depends_on:

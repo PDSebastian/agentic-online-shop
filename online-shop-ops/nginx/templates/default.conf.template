@@ -8,7 +8,7 @@ server {
         proxy_pass $keycloak_upstream;
     }
 
-    location / {
+    location = / {
         default_type text/plain;
         return 200 "online-shop: /api/ /api/assistant/ /mcp /.well-known/ /swagger-ui.html (ADMIN) /grafana/ (ADMIN) /realms/\n";
     }

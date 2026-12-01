@@ -27,10 +27,10 @@ case "${1:-}" in
       --deploy-hook "$DEPLOY_HOOK" "${STAGING[@]}"
     ;;
   renew)
-    "${COMPOSE[@]}" run --rm -T certbot renew
+    "${COMPOSE[@]}" run --rm -T certbot renew --no-random-sleep-on-renew "${@:2}"
     ;;
   *)
-    echo "usage: certificate.sh obtain | renew" >&2
+    echo "usage: certificate.sh obtain | renew [certbot options, e.g. --dry-run]" >&2
     exit 1
     ;;
 esac

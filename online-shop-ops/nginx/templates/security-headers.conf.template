@@ -1,0 +1,4 @@
+add_header Strict-Transport-Security $add_strict_transport_security always;
+add_header X-Frame-Options $add_x_frame_options always;
+add_header X-Content-Type-Options $add_x_content_type_options always;
+add_header Referrer-Policy $add_referrer_policy always;
