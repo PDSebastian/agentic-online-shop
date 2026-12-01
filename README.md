@@ -27,7 +27,7 @@ Dacă `.env` există deja, scriptul se oprește cu `<cale>/.env already exists, 
 
 `docker compose up -d` singur revine imediat ce containerele sunt create, înainte ca `api` și `ai` să răspundă (la prima pornire `ai` descarcă modelul de embeddings, câteva minute). `--wait` așteaptă ca serviciile cu healthcheck să fie sănătoase: `api` și `ai` (`/actuator/health`, verificat cu `curl` din imagine) și Keycloak; `nginx` pornește abia după ele, deci comanda se termină când intrarea `http://localhost` merge. Starea: `docker compose ps` (coloana `STATUS` arată `healthy`).
 
-Backend-ul are o singură intrare, nginx pe portul 80 (`online-shop-ops/nginx/templates/`: `default.conf.template` e serverul, `backend.conf.template` rutele lui; căile nu se taie): `/api/` către API, `/api/assistant/`, `/mcp` și `/.well-known/oauth-protected-resource` către serviciul AI, `/swagger-ui.html` și `/v3/api-docs` către API doar după autentificarea la Keycloak (prin `oauth2-proxy`, vezi „Swagger”), `/oauth2/` către `oauth2-proxy`, `/grafana/` către Grafana (doar `ADMIN`, vezi „Monitorizare”), `/realms/`, `/resources/`, `/admin/` și `/.well-known/oauth-authorization-server` către Keycloak; `/actuator/` nu e rutat (404). Adresele `api` și `ai` vin din variabilele `API_UPSTREAM` și `AI_UPSTREAM` ale serviciului `nginx`. `api`, `ai`, Keycloak, `oauth2-proxy` și toată monitorizarea nu își publică porturile pe gazdă; MySQL (3306) și pgvector (5433) rămân publicate pentru IDE.
+Backend-ul are o singură intrare, nginx pe portul 80 (`online-shop-ops/nginx/templates/`: `default.conf.template` e serverul, `backend.conf.template` rutele lui; căile nu se taie): `/api/` către API, `/api/assistant/`, `/mcp` și `/.well-known/oauth-protected-resource` către serviciul AI, `/swagger-ui.html` și `/v3/api-docs` către API doar după autentificarea la Keycloak (prin `oauth2-proxy`, vezi „Swagger”), `/oauth2/` către `oauth2-proxy`, `/grafana/` către Grafana (doar `ADMIN`, vezi „Monitorizare”), `/realms/`, `/resources/`, `/admin/` și `/.well-known/oauth-authorization-server` către Keycloak; `/actuator/` nu e rutat (404). Adresele `api` și `ai` vin din variabilele `API_UPSTREAM` și `AI_UPSTREAM` ale serviciului `nginx`. nginx rezolvă numele serviciilor la rulare, prin DNS-ul Docker (`resolver 127.0.0.11 valid=10s`, adresele ținute în variabile: `set $api_upstream …; proxy_pass $api_upstream;`), nu o singură dată la pornire: un serviciu recreat primește alt IP și nginx îl găsește în cel mult 10 secunde, fără reload, iar nginx pornește și dacă un serviciu nu e încă sus (cererile către el dau 502 până apare). `api`, `ai`, Keycloak, `oauth2-proxy` și toată monitorizarea nu își publică porturile pe gazdă; MySQL (3306) și pgvector (5433) rămân publicate pentru IDE.
 
 Imaginile `api`, `ai`, `client`, `client-angular` și `client-vue` vin din Docker Hub (`bogdandanielioan/agentic-online-shop-*`), iar `oauth2-proxy`, Prometheus, Grafana, Tempo, Loki și Alloy din registrele oficiale, cu taguri fixe; compose-ul nu construiește nimic.
 
@@ -188,7 +188,7 @@ bash keycloak/add-grafana-client.sh
 
 ## Dezvoltare locală
 
-`online-shop-ops/docker-compose.local.yaml` pornește doar infrastructura (MySQL, pgvector, Keycloak, nginx, `oauth2-proxy`, Prometheus, Grafana, Tempo, Loki, Alloy), fără `api`, `ai` și clienți; le rulezi din IDE. Adresele rămân cele din stiva completă (`http://localhost/api/…`, `/mcp`, `/realms/…`, `/grafana/`): nginx trimite `/api/` către `host.docker.internal:8080` și `/api/assistant/`, `/mcp` către `host.docker.internal:8081`, iar Prometheus citește metricile tot de pe gazdă. Pe portul 4318 al gazdei (doar `127.0.0.1`) stă Alloy, unde trimit trace-urile și logurile serviciile din IDE.
+`online-shop-ops/docker-compose.local.yaml` pornește doar infrastructura (MySQL, pgvector, Keycloak, nginx, `oauth2-proxy`, Prometheus, Grafana, Tempo, Loki, Alloy), fără `api`, `ai` și clienți; le rulezi din IDE. Adresele rămân cele din stiva completă (`http://localhost/api/…`, `/mcp`, `/realms/…`, `/grafana/`): nginx trimite `/api/` către `host.docker.internal:8080` și `/api/assistant/`, `/mcp` către `host.docker.internal:8081` (prin `upstream`-urile `ide-api` și `ide-ai` din `nginx/templates/local-upstreams.conf.template`, rezolvate la pornire: `host.docker.internal` vine din `extra_hosts`, pe care DNS-ul Docker nu îl vede, deci aici nu merge rezolvarea la rulare; adresa gazdei nu se schimbă când repornești aplicația din IDE), iar Prometheus citește metricile tot de pe gazdă. Pe portul 4318 al gazdei (doar `127.0.0.1`) stă Alloy, unde trimit trace-urile și logurile serviciile din IDE.
 
 ```bash
 cd online-shop-ops
@@ -234,15 +234,16 @@ cd online-shop-ops
 bash keycloak/add-docs-client.sh
 ```
 
-`online-shop-docs/openapi.yaml` se reexportă cu tokenul unui admin, direct de la `api`, în rețeaua compose:
+`online-shop-docs/openapi.yaml` se reexportă cu tokenul unui admin, direct de la `api`, din containerul lui (`docker compose exec` merge cu orice nume de proiect compose, spre deosebire de un `docker run --network <proiect>_default`):
 
 ```bash
 TOKEN=$(curl -s -d grant_type=password -d client_id=online-shop-cli \
   --data-urlencode "username=<email-admin>" --data-urlencode "password=<parola>" \
   http://localhost/realms/online-shop/protocol/openid-connect/token | jq -r .access_token)
-docker run --rm --network online-shop_default curlimages/curl -s -H "Authorization: Bearer $TOKEN" \
+cd online-shop-ops
+docker compose exec -T api curl -s -H "Authorization: Bearer $TOKEN" \
   -H 'X-Forwarded-Host: localhost' -H 'X-Forwarded-Proto: http' \
-  http://api:8080/v3/api-docs.yaml > online-shop-docs/openapi.yaml
+  http://localhost:8080/v3/api-docs.yaml > ../online-shop-docs/openapi.yaml
 ```
 
 La `api` pornit din IDE (8080), documentația cere același token de admin în `Authorization: Bearer`.
@@ -299,7 +300,7 @@ export SHOP_TOKEN=$(curl -s -d grant_type=password -d client_id=online-shop-cli 
 claude mcp add --transport http --header "Authorization: Bearer $SHOP_TOKEN" online-shop-token http://localhost/mcp
 ```
 
-Tokenul expiră (15 minute): îl iei din nou când primești 401. Proba fără Claude: `SHOP_EMAIL=<email> SHOP_PASSWORD=<parola> bash online-shop-ops/probe-mcp.sh` (afișează uneltele permise utilizatorului).
+Tokenul trebuie luat cu `scope=mcp` (ca mai sus și în `probe-mcp.sh`): un token fără acest scope e valid pe `/api/*` (`/api/users/me` → `200`), dar `/mcp` îl refuză cu `401`, deci un `401` doar pe `/mcp` înseamnă de obicei scope-ul lipsă, nu un token expirat. Tokenul expiră (15 minute): îl iei din nou când primești 401. Proba fără Claude: `SHOP_EMAIL=<email> SHOP_PASSWORD=<parola> bash online-shop-ops/probe-mcp.sh` (afișează uneltele permise utilizatorului).
 
 ## Imaginile
 
@@ -319,6 +320,8 @@ docker buildx build --platform linux/amd64,linux/arm64 --push \
 ```
 
 Versiunea imaginilor e tagul din `docker-compose.yaml`; la o versiune nouă se schimbă acolo, apoi se pune tagul git. Imaginile celor trei clienți citesc adresele API-ului, ale serviciului AI și ale Keycloak la pornire, din `/config.json`; nu există variabile de build. Pe server se montează un `config.json` propriu peste `/usr/share/nginx/html/config.json` (`docker-compose.server.yaml` o face, vezi „Pe un server cu HTTPS”).
+
+Actualizarea unei stive pornite, după o versiune nouă: `docker compose pull && docker compose up -d --wait` recreează doar serviciile cu imagine nouă; nu mai e nevoie de `nginx -s reload`, fiindcă nginx rezolvă numele serviciilor la rulare (vezi „Pornire”). Excepție: dacă s-au schimbat șabloanele din `online-shop-ops/nginx/templates/` (fișiere montate în container, pe care compose nu le urmărește), nginx se recreează o dată: `docker compose up -d --force-recreate nginx`.
 
 Pentru o rulare locală din sursă construiești imaginile pentru platforma ta, din rădăcina repo-ului, cu aceleași taguri, și compose-ul le folosește în loc să le tragă (`pull_policy: missing`, implicit); `up` îl rulezi din `online-shop-ops`:
 

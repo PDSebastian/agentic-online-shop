@@ -97,7 +97,7 @@ Același tipar a doua oară, plus relație, filtre și paginare în repository.
 
 **Gata când:**
 
-- `curl -s -X POST -H "Authorization: Bearer $TOKEN" http://localhost/api/assistant/index` → `200` cu `{"documents": 28, "chunks": 45}` (cifrele cresc odată cu documentele din `online-shop-docs/knowledge/`);
+- `curl -s -X POST -H "Authorization: Bearer $TOKEN" http://localhost/api/assistant/index` → `200` cu `{"documents": 24, "chunks": 41}` pe catalogul din seed (20 de produse + cele 4 fișiere din `online-shop-docs/knowledge/`); `documents` = produsele din catalog + fișierele din `knowledge/`, deci cifrele se schimbă odată cu ele, iar o a doua indexare dă aceleași cifre;
 - `POST /api/assistant/ask` cu `{"question": "..."}`: fără `ANTHROPIC_API_KEY` → `503` „The assistant is not configured: ANTHROPIC_API_KEY is missing”, cu cheia → `200` cu `answer` și `sources`;
 - `AssistantIT` verde.
 
@@ -139,11 +139,13 @@ Aceleași ecrane, rute și texte ca la React, în `online-shop-client-angular/` 
 | CI și imagini: clienții Angular și Vue | `290a49c` |
 | CI: jobul `images` construiește fiecare imagine direct din Dockerfile-ul ei (`docker/build-push-action`, amd64 + arm64), fără `docker-compose.build.yaml` | `290a49c` |
 | `docker-compose.local.yaml`: doar infrastructura, pentru `api` și `ai` din IDE; nginx cu șablon (`API_UPSTREAM`, `AI_UPSTREAM`) | `cfafb72` |
+| nginx rezolvă `api`, `ai`, clienții, Keycloak, `oauth2-proxy` și Grafana la rulare (`resolver 127.0.0.11 valid=10s`, adresele în variabile `set $api_upstream …`): după ce un serviciu e recreat nu mai e nevoie de `nginx -s reload`, iar nginx pornește și cu un upstream încă oprit; în `docker-compose.local.yaml` `api` și `ai` rămân rezolvate la pornire (`local-upstreams.conf.template`), fiindcă `host.docker.internal` vine din `extra_hosts` | `b133131` |
 
 **Gata când:**
 
 - `docker compose up -d --wait` se termină cu cod `0`, iar `docker compose ps` arată `healthy` la `api`, `ai`, Keycloak, MySQL și pgvector (`api` și `ai` au healthcheck pe `/actuator/health`; `nginx` pornește după ele); `curl -s -o /dev/null -w '%{http_code}' http://localhost/api/products` → `200`;
 - `docker compose -f docker-compose.local.yaml config -q` → fără erori; cu infrastructura locală pornită și `api` / `ai` din IDE, `curl -s -o /dev/null -w '%{http_code}' http://localhost/api/products` → `200`.
+- după `docker compose up -d --force-recreate api ai client` (la fel după un `pull` care aduce imagini noi; serviciile pot primi alte adrese IP), fără `nginx -s reload`, în cel mult ~15 secunde: `curl -s -o /dev/null -w '%{http_code}' http://localhost/api/products` → `200`, `curl -s -o /dev/null -w '%{http_code}' -X POST http://localhost/mcp` → `401` (nu `502`), `probe-mcp.sh` listează uneltele.
 
 ## Reparații după verificarea cap-coadă
 
@@ -206,7 +208,7 @@ Metrici, trace-uri și loguri într-un singur Grafana, cu login prin Keycloak.
 
 **Gata când:**
 
-- `docker run --rm --network online-shop_default curlimages/curl -s 'http://prometheus:9090/api/v1/query?query=up'` → toate seriile cu valoarea `"1"` (inclusiv jobul `online-shop`, adică `api` și `ai`); `curl -s -o /dev/null -w '%{http_code}' http://localhost/actuator/prometheus` → `404`;
+- `docker compose exec -T prometheus wget -qO- 'http://localhost:9090/api/v1/query?query=up'` (din `online-shop-ops`, merge cu orice nume de proiect compose) → toate seriile cu valoarea `"1"` (inclusiv jobul `online-shop`, adică `api` și `ai`); `curl -s -o /dev/null -w '%{http_code}' http://localhost/actuator/prometheus` → `404`;
 - după `curl http://localhost/api/products`, trace-ul cererii apare în Tempo, iar logul ei în Loki cu `trace_id` și `span_id` (vezi README, „Cum urmărești o cerere”);
 - Grafana: `curl -s -o /dev/null -w '%{http_code} %{redirect_url}' http://localhost/grafana/` → `302` către `/grafana/login`, apoi către Keycloak; după login ca `ADMIN` se vede dashboard-ul „Online Shop - servicii”, ca `CUSTOMER` apare „IdP did not return a role attribute”;
 - `bash online-shop-ops/keycloak/add-grafana-client.sh` de trei ori → cod `0` de fiecare dată.
