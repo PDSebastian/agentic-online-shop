@@ -79,7 +79,7 @@ Documentul descrie schema de securitate `keycloak` (OAuth2, authorization code c
 | `GET /actuator/health/**` | public | starea serviciului |
 | `GET /actuator/prometheus` | public în rețeaua compose | metricile în formatul Prometheus |
 
-Nginx nu rutează `/actuator/`: prin `http://localhost/actuator/…` răspunsul e 404, deci metricile se văd doar din rețeaua compose (Prometheus) sau de pe portul serviciului pornit din IDE. Serviciul `ai` are aceleași două rute (restul căilor din afara `/api/assistant/` și `/mcp` rămân interzise).
+Nginx nu rutează `/actuator/` și, în general, nicio cale care nu e în contract: doar `/` răspunde 200 (lista căilor), restul 404; prin `http://localhost/actuator/…` răspunsul e 404, deci metricile se văd doar din rețeaua compose (Prometheus) sau de pe portul serviciului pornit din IDE. Serviciul `ai` are aceleași două rute (restul căilor din afara `/api/assistant/` și `/mcp` rămân interzise).
 
 ## Categorii
 

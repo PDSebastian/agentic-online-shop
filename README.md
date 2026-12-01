@@ -27,7 +27,9 @@ Dacă `.env` există deja, scriptul se oprește cu `<cale>/.env already exists, 
 
 `docker compose up -d` singur revine imediat ce containerele sunt create, înainte ca `api` și `ai` să răspundă (la prima pornire `ai` descarcă modelul de embeddings, câteva minute). `--wait` așteaptă ca serviciile cu healthcheck să fie sănătoase: `api` și `ai` (`/actuator/health`, verificat cu `curl` din imagine) și Keycloak; `nginx` pornește abia după ele, deci comanda se termină când intrarea `http://localhost` merge. Starea: `docker compose ps` (coloana `STATUS` arată `healthy`).
 
-Backend-ul are o singură intrare, nginx pe portul 80 (`online-shop-ops/nginx/templates/`: `default.conf.template` e serverul, `backend.conf.template` rutele lui; căile nu se taie): `/api/` către API, `/api/assistant/`, `/mcp` și `/.well-known/oauth-protected-resource` către serviciul AI, `/swagger-ui.html` și `/v3/api-docs` către API doar după autentificarea la Keycloak (prin `oauth2-proxy`, vezi „Swagger”), `/oauth2/` către `oauth2-proxy`, `/grafana/` către Grafana (doar `ADMIN`, vezi „Monitorizare”), `/realms/`, `/resources/`, `/admin/` și `/.well-known/oauth-authorization-server` către Keycloak; `/actuator/` nu e rutat (404). Adresele `api` și `ai` vin din variabilele `API_UPSTREAM` și `AI_UPSTREAM` ale serviciului `nginx`. nginx rezolvă numele serviciilor la rulare, prin DNS-ul Docker (`resolver 127.0.0.11 valid=10s`, adresele ținute în variabile: `set $api_upstream …; proxy_pass $api_upstream;`), nu o singură dată la pornire: un serviciu recreat primește alt IP și nginx îl găsește în cel mult 10 secunde, fără reload, iar nginx pornește și dacă un serviciu nu e încă sus (cererile către el dau 502 până apare). `api`, `ai`, Keycloak, `oauth2-proxy` și toată monitorizarea nu își publică porturile pe gazdă; MySQL (3306) și pgvector (5433) rămân publicate pentru IDE.
+Toate serviciile persistente au `restart: unless-stopped`: după o repornire a serverului (sau a motorului Docker) containerele pornesc singure, fără `docker compose up -d`; un container oprit de mână (`docker compose stop`, `docker stop`, și `docker kill`) rămâne oprit până îl pornești. La repornirea motorului ordinea din `depends_on` nu se aplică, dar stiva ajunge singură în starea bună: `api` și `ai` ies cu eroare cât timp MySQL, respectiv pgvector, nu răspund și sunt repornite de politica de restart până vin bazele (probat: pornite primele, fără baze, repetă pornirea și răspund `200` la câteva secunde după ce bazele sunt sus); nginx rezolvă numele la rulare (vezi mai jos), deci răspunde `502` pe rutele unui serviciu încă oprit și `200` imediat ce acesta revine; healthcheck-urile folosesc doar `docker compose up --wait` și `depends_on`, nu repornesc nimic. `tls-placeholder` (rulează o dată) și `certbot` (profilul `tools`) nu se repornesc.
+
+Backend-ul are o singură intrare, nginx pe portul 80 (`online-shop-ops/nginx/templates/`: `default.conf.template` e serverul, `backend.conf.template` rutele lui; căile nu se taie): `/api/` către API, `/api/assistant/`, `/mcp` și `/.well-known/oauth-protected-resource` către serviciul AI, `/swagger-ui.html` și `/v3/api-docs` către API doar după autentificarea la Keycloak (prin `oauth2-proxy`, vezi „Swagger”), `/oauth2/` către `oauth2-proxy`, `/grafana/` către Grafana (doar `ADMIN`, vezi „Monitorizare”), `/realms/`, `/resources/`, `/admin/` și `/.well-known/oauth-authorization-server` către Keycloak; doar `/` răspunde cu lista căilor, orice altă cale (inclusiv `/actuator/`, `/metrics`, `/V3/api-docs`) dă 404. Adresele `api` și `ai` vin din variabilele `API_UPSTREAM` și `AI_UPSTREAM` ale serviciului `nginx`. nginx rezolvă numele serviciilor la rulare, prin DNS-ul Docker (`resolver 127.0.0.11 valid=10s`, adresele ținute în variabile: `set $api_upstream …; proxy_pass $api_upstream;`), nu o singură dată la pornire: un serviciu recreat primește alt IP și nginx îl găsește în cel mult 10 secunde, fără reload, iar nginx pornește și dacă un serviciu nu e încă sus (cererile către el dau 502 până apare). `api`, `ai`, Keycloak, `oauth2-proxy` și toată monitorizarea nu își publică porturile pe gazdă; MySQL (3306) și pgvector (5433) rămân publicate pentru IDE.
 
 Imaginile `api`, `ai`, `client`, `client-angular` și `client-vue` vin din Docker Hub (`bogdandanielioan/agentic-online-shop-*`), iar `oauth2-proxy`, Prometheus, Grafana, Tempo, Loki și Alloy din registrele oficiale, cu taguri fixe; compose-ul nu construiește nimic.
 
@@ -64,7 +66,8 @@ Diferențele față de varianta locală (`http://localhost`, rămasă implicită
 - CORS al `api` și `ai` primește cele trei origini publice (`https://react…`, `https://angular…`, `https://vue…`), nu valoarea din `.env`;
 - clienții nu își publică porturile (5173, 4200, 5174); nginx îi servește pe hosturile lor, iar `config.json` al fiecăruia îl pune compose-ul (adresele publice), fără să modifice imaginile;
 - consola de administrare Keycloak (`/admin`) și realm-ul `master` (`/realms/master`) dau 404 din internet; administrarea merge de pe server, prin `docker compose exec keycloak /opt/keycloak/bin/kcadm.sh` (la fel scripturile din `keycloak/`);
-- MySQL și pgvector nu publică porturi.
+- MySQL și pgvector nu publică porturi;
+- nginx pune, pe `https://shop…`, `https://react…`, `https://angular…` și `https://vue…`, pe fiecare răspuns (și 404, 301, 302, răspunsurile proxiate, cu `always`), patru antete de securitate: `Strict-Transport-Security: max-age=31536000; includeSubDomains`, `X-Frame-Options: SAMEORIGIN`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`. Fiecare apare o singură dată: nginx îl adaugă doar dacă serviciul din spate nu l-a trimis deja (`map` pe `$upstream_http_…` în `server.conf.template`, antetele în `security-headers.conf.template`, inclus în fiecare server de pe 443). Rămân deci ale serviciilor: `X-Frame-Options: DENY` și `Strict-Transport-Security` de la `api`/`ai`, `X-Frame-Options: SAMEORIGIN` și `Referrer-Policy: no-referrer` de la Keycloak, `X-Frame-Options: deny` de la Grafana. Paginile pe care Keycloak le trimite fără `X-Frame-Options` ca să poată fi încărcate în iframe-ul clienților (`login-status-iframe.html` și `3p-cookies/` din `/realms/<realm>/protocol/openid-connect/`) rămân fără el, nginx nu le adaugă unul. `silent-check-sso.html` al clienților e același-origin cu clientul, deci `SAMEORIGIN` nu îl blochează. HSTS există doar pe 443 (varianta locală pe `http://localhost` nu primește antetele nginx). Capcană la modificări: un `add_header` pus într-un `location` din aceste servere anulează antetele de la nivelul `server`; antetele noi se adaugă în `security-headers.conf.template`.
 
 Security Group (EC2), intrări: `22/tcp` (SSH, doar de la IP-ul tău), `80/tcp` și `443/tcp` (de oriunde). Nimic altceva: nici 8180, 3306, 5433, 5173, 4200, 5174.
 
@@ -89,7 +92,7 @@ bash create-admin.sh <email-admin> <parola-admin> "<nume complet>"
 4. `set-public-urls.sh` pune în Keycloak adresele publice (redirect URIs, web origins, post-logout) pe clienții `online-shop-client`, `-docs`, `-swagger`, `-grafana`, `-mcp-client` (la `-mcp-client` rămân și bucla locală `http://localhost/*` și `http://127.0.0.1/*`, pentru Claude Code de pe laptop). Se poate rula de câte ori vrei.
 5. `create-admin.sh` creează primul administrator.
 
-Reînnoirea (certificatul ține 90 de zile): `bash certificate.sh renew` reînnoiește ce trebuie și reîncarcă nginx (contul Let's Encrypt, cu sau fără email, e cel creat la `obtain`; `renew` nu mai cere emailul). Fără cron certificatul expiră, iar fără email nu primești nici avertismentul. Rândul de cron, săptămânal (`crontab -e`, utilizatorul care rulează Docker):
+Reînnoirea (certificatul ține 90 de zile): `bash certificate.sh renew` reînnoiește ce trebuie și reîncarcă nginx (fără așteptarea aleatorie pe care certbot o adaugă când nu are terminal: scriptul trimite `--no-random-sleep-on-renew`; orice argument în plus ajunge la certbot, deci `bash certificate.sh renew --dry-run` e proba fără consum din limitele Let's Encrypt și nu schimbă certificatul) (contul Let's Encrypt, cu sau fără email, e cel creat la `obtain`; `renew` nu mai cere emailul). Fără cron certificatul expiră, iar fără email nu primești nici avertismentul. Rândul de cron, săptămânal (`crontab -e`, utilizatorul care rulează Docker):
 
 ```bash
 0 3 * * 1 cd /home/ubuntu/online-shop/online-shop-ops && bash certificate.sh renew >> /var/log/online-shop-renew.log 2>&1
@@ -106,6 +109,8 @@ curl -s -o /dev/null -w '%{http_code}\n' https://$S/admin/
 curl -s -o /dev/null -w '%{http_code}\n' https://$S/realms/master
 curl -sI https://$S/swagger-ui.html | grep -i '^location'
 curl -s https://react.13-63-154-151.sslip.io/config.json
+curl -sI https://react.13-63-154-151.sslip.io/ | grep -iE '^(strict-transport|x-frame|x-content-type|referrer)'
+curl -s -o /dev/null -w '%{http_code}\n' https://$S/actuator
 TOKEN=$(curl -s -d grant_type=password -d client_id=online-shop-cli \
   --data-urlencode "username=<email-admin>" --data-urlencode "password=<parola-admin>" \
   https://$S/realms/online-shop/protocol/openid-connect/token | jq -r .access_token)
@@ -113,7 +118,7 @@ curl -s -H "Authorization: Bearer $TOKEN" https://$S/api/users/me
 SHOP_EMAIL=<email-admin> SHOP_PASSWORD=<parola-admin> KEYCLOAK_URL=https://$S MCP_URL=https://$S/mcp bash probe-mcp.sh
 ```
 
-Rezultate așteptate: `301` către `https://…/api/products`; emitentul `https://shop.13-63-154-151.sslip.io/realms/online-shop`; `200`; `404`; `404`; `location: https://…/oauth2/start?rd=/swagger-ui.html`; `config.json` cu adresele `https://shop…`; `/api/users/me` cu rolurile `ADMIN`; cele cinci unelte MCP. Apoi, în browser: `https://react.13-63-154-151.sslip.io`, butonul „Autentificare”, și la fel pe `angular.` și `vue.`.
+Rezultate așteptate: `301` către `https://…/api/products`; emitentul `https://shop.13-63-154-151.sslip.io/realms/online-shop`; `200`; `404`; `404`; `location: https://…/oauth2/start?rd=/swagger-ui.html`; `config.json` cu adresele `https://shop…`; cele patru antete de securitate, fiecare o dată; `404` la `/actuator`; `/api/users/me` cu rolurile `ADMIN`; cele cinci unelte MCP. Apoi, în browser: `https://react.13-63-154-151.sslip.io`, butonul „Autentificare”, și la fel pe `angular.` și `vue.`.
 
 Ce e public pe un astfel de server:
 
@@ -187,6 +192,15 @@ bash keycloak/add-grafana-client.sh
 ```
 
 ## Dezvoltare locală
+
+Memorie: infrastructura completă de mai jos (cu monitorizarea: Prometheus, Grafana, Tempo, Loki, Alloy) cere cel puțin 4 GB RAM liberi pe Linux, fără `api` și `ai` din IDE; pe o mașină de 2 GB (de exemplu o instanță `t3.small`) se blochează. Fără monitorizare, doar strictul necesar (MySQL, pgvector, Keycloak, `oauth2-proxy`, nginx; măsurat în jur de 1 GB):
+
+```bash
+cd online-shop-ops
+docker compose -f docker-compose.local.yaml up -d --wait mysql pgvector keycloak oauth2-proxy nginx
+```
+
+nginx nu așteaptă Grafana (rezolvă numele la rulare), deci pornește fără ea; `/grafana/` răspunde `502` cât timp Grafana nu rulează. Fără monitorizare nu pui `TELEMETRY_ENABLED=true` la `api` și `ai` (implicit e oprit). `host.docker.internal` vine din `extra_hosts` cu `host-gateway`: pe Docker Desktop merge direct, iar pe Linux rezolvă la adresa gateway-ului rețelei Docker (confirmat pe un server Linux: `172.17.0.1`).
 
 `online-shop-ops/docker-compose.local.yaml` pornește doar infrastructura (MySQL, pgvector, Keycloak, nginx, `oauth2-proxy`, Prometheus, Grafana, Tempo, Loki, Alloy), fără `api`, `ai` și clienți; le rulezi din IDE. Adresele rămân cele din stiva completă (`http://localhost/api/…`, `/mcp`, `/realms/…`, `/grafana/`): nginx trimite `/api/` către `host.docker.internal:8080` și `/api/assistant/`, `/mcp` către `host.docker.internal:8081` (prin `upstream`-urile `ide-api` și `ide-ai` din `nginx/templates/local-upstreams.conf.template`, rezolvate la pornire: `host.docker.internal` vine din `extra_hosts`, pe care DNS-ul Docker nu îl vede, deci aici nu merge rezolvarea la rulare; adresa gazdei nu se schimbă când repornești aplicația din IDE), iar Prometheus citește metricile tot de pe gazdă. Pe portul 4318 al gazdei (doar `127.0.0.1`) stă Alloy, unde trimit trace-urile și logurile serviciile din IDE.
 
