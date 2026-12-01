@@ -228,7 +228,7 @@ services:
     image: grafana/grafana:13.3.2
     environment:
       GRAFANA_CLIENT_SECRET: ${GRAFANA_CLIENT_SECRET:?set GRAFANA_CLIENT_SECRET in .env}
-      GOMEMLIMIT: 256MiB
+      GOMEMLIMIT: 400MiB
     expose:
       - "3000"
     volumes:
@@ -241,7 +241,7 @@ services:
       - prometheus
       - tempo
       - loki
-    mem_limit: 320m
+    mem_limit: 512m
 
   nginx:
     image: nginx:1.29-alpine

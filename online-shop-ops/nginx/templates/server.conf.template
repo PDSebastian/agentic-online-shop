@@ -1,3 +1,5 @@
+resolver 127.0.0.11 valid=10s ipv6=off;
+
 ssl_certificate /etc/nginx/tls/fullchain.pem;
 ssl_certificate_key /etc/nginx/tls/privkey.pem;
 ssl_protocols TLSv1.2 TLSv1.3;
@@ -52,8 +54,10 @@ server {
     http2 on;
     server_name ${REACT_HOST};
 
+    set $client_upstream http://client:80;
+
     location / {
-        proxy_pass http://client:80;
+        proxy_pass $client_upstream;
         proxy_set_header Host $host;
     }
 }
@@ -63,8 +67,10 @@ server {
     http2 on;
     server_name ${ANGULAR_HOST};
 
+    set $client_angular_upstream http://client-angular:80;
+
     location / {
-        proxy_pass http://client-angular:80;
+        proxy_pass $client_angular_upstream;
         proxy_set_header Host $host;
     }
 }
@@ -74,8 +80,10 @@ server {
     http2 on;
     server_name ${VUE_HOST};
 
+    set $client_vue_upstream http://client-vue:80;
+
     location / {
-        proxy_pass http://client-vue:80;
+        proxy_pass $client_vue_upstream;
         proxy_set_header Host $host;
     }
 }

@@ -1,9 +1,11 @@
+resolver 127.0.0.11 valid=10s ipv6=off;
+
 server {
     listen 80;
     include /etc/nginx/conf.d/snippets/backend.conf;
 
     location /admin/ {
-        proxy_pass http://keycloak:8180;
+        proxy_pass $keycloak_upstream;
     }
 
     location / {

@@ -1,0 +1,7 @@
+upstream ide-api {
+    server host.docker.internal:${API_PORT};
+}
+
+upstream ide-ai {
+    server host.docker.internal:${AI_PORT};
+}
