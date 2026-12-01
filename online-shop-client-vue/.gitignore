@@ -1,0 +1,11 @@
+/dist
+/node_modules
+/test-results
+/playwright-report
+*.tsbuildinfo
+src/**/*.js
+npm-debug.log
+.vscode/*
+.idea/
+.DS_Store
+Thumbs.db
