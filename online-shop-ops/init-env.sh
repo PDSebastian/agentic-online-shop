@@ -30,9 +30,7 @@ if [ "$#" -eq 2 ]; then
     -e "s|^DB_PASSWORD=.*|DB_PASSWORD=$(hex 16)|" \
     -e "s|^# COMPOSE_FILE=|COMPOSE_FILE=|" \
     -e "s|^# PUBLIC_HOST=.*|PUBLIC_HOST=shop.$DASHED.sslip.io|" \
-    -e "s|^# REACT_HOST=.*|REACT_HOST=react.$DASHED.sslip.io|" \
     -e "s|^# ANGULAR_HOST=.*|ANGULAR_HOST=angular.$DASHED.sslip.io|" \
-    -e "s|^# VUE_HOST=.*|VUE_HOST=vue.$DASHED.sslip.io|" \
     -e "s|^# CERTBOT_EMAIL=.*|CERTBOT_EMAIL=$2|" \
     -e "s|^# CERTBOT_STAGING=|CERTBOT_STAGING=|" \
     .env

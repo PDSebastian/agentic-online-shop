@@ -38,7 +38,7 @@ class ShopApiClientTest {
         server = MockRestServiceServer.bindTo(builder).build();
         client = new ShopApiClient(builder, new AppProperties(
                 new AppProperties.Shop("http://shop"),
-                new AppProperties.Cors(List.of("http://localhost:5173")),
+                new AppProperties.Cors(List.of("http://localhost:4200")),
                 new AppProperties.Mcp("http://localhost/mcp", "online-shop-mcp")),
                 JsonMapper.builder().build());
     }

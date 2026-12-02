@@ -10,9 +10,7 @@ fi
 : "${KEYCLOAK_ADMIN:?set KEYCLOAK_ADMIN in .env}"
 : "${KEYCLOAK_ADMIN_PASSWORD:?set KEYCLOAK_ADMIN_PASSWORD in .env}"
 : "${PUBLIC_HOST:?set PUBLIC_HOST in .env}"
-: "${REACT_HOST:?set REACT_HOST in .env}"
 : "${ANGULAR_HOST:?set ANGULAR_HOST in .env}"
-: "${VUE_HOST:?set VUE_HOST in .env}"
 
 REALM=online-shop
 SHOP=https://$PUBLIC_HOST
@@ -36,10 +34,10 @@ set_urls() {
   echo "$client: $redirects"
 }
 
-SPA_REDIRECTS=$(json_array "https://$REACT_HOST/*" "https://$ANGULAR_HOST/*" "https://$VUE_HOST/*")
-SPA_ORIGINS=$(json_array "https://$REACT_HOST" "https://$ANGULAR_HOST" "https://$VUE_HOST")
+SPA_REDIRECTS=$(json_array "https://$ANGULAR_HOST/*")
+SPA_ORIGINS=$(json_array "https://$ANGULAR_HOST")
 
-set_urls online-shop-client "$SPA_REDIRECTS" "$SPA_ORIGINS" "https://$REACT_HOST/*##https://$ANGULAR_HOST/*##https://$VUE_HOST/*"
+set_urls online-shop-client "$SPA_REDIRECTS" "$SPA_ORIGINS" "https://$ANGULAR_HOST/*"
 set_urls online-shop-docs "$(json_array "$SHOP/oauth2/callback")" '[]' "$SHOP/swagger-ui/index.html"
 set_urls online-shop-swagger "$(json_array "$SHOP/swagger-ui/oauth2-redirect.html")" "$(json_array "$SHOP")" ''
 set_urls online-shop-grafana "$(json_array "$SHOP/grafana/login/generic_oauth")" '[]' "$SHOP/grafana/"

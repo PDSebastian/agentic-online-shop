@@ -101,32 +101,15 @@ Același tipar a doua oară, plus relație, filtre și paginare în repository.
 - `POST /api/assistant/ask` cu `{"question": "..."}`: fără `ANTHROPIC_API_KEY` → `503` „The assistant is not configured: ANTHROPIC_API_KEY is missing”, cu cheia → `200` cu `answer` și `sources`;
 - `AssistantIT` verde.
 
-## U1–U5 — clientul React
+## U1–U5 — clientul Angular
 
-Fiecare ecran stă în `online-shop-client-react/src/features/<feature>/`, cu aceeași formă: `types.ts` · `api.ts` · pagini.
-
-| Ecran | Commit |
-|---|---|
-| schelet, `lib/api.ts`, componentele shadcn | `8591f0b` |
-| U3 login + register, layout | `be401a0` |
-| U1 catalog + U2 formular produs | `412666b` |
-| U4 coș + comenzi | `8f52d61` |
-| U5 asistent | `55a1d57` |
-| teste Playwright | `1a2a039` |
-| imaginea nginx | `c7fc797` |
-
-**Gata când:** `cd online-shop-client-react && npm ci && npm run lint && npm test && npm run build && npx playwright test` verde; `curl -s -o /dev/null -w '%{http_code}' http://localhost:5173/` → `200`; în browser, http://localhost:5173: catalogul se vede fără cont, „Autentificare” duce la Keycloak și înapoi.
-
-## Clienții Angular și Vue
-
-Aceleași ecrane, rute și texte ca la React, în `online-shop-client-angular/` (4200) și `online-shop-client-vue/` (5174). Toți trei citesc adresele API-ului, ale serviciului AI și ale Keycloak din `/config.json` la pornire; pe server se montează un `config.json` propriu peste `/usr/share/nginx/html/config.json`.
+Ecrane: U1 catalog, U2 formular produs, U3 login + register, U4 coș + comenzi, U5 asistent; fiecare stă în `online-shop-client-angular/src/app/features/<feature>/`. Clientul citește adresele API-ului, ale serviciului AI și ale Keycloak din `/config.json` la pornire; pe server se montează un `config.json` propriu peste `/usr/share/nginx/html/config.json`.
 
 | Pas | Commit |
 |---|---|
 | clientul Angular, imaginea nginx | `63a9765` |
-| clientul Vue, imaginea nginx | `2ad220c` |
 
-**Gata când:** în fiecare client, `npm ci && npm run lint && npm test && npm run build && npx playwright test` verde (Angular și Vue); `curl -s http://localhost:4200/config.json` și `http://localhost:5174/config.json` → cele trei adrese `http://localhost`; în browser, http://localhost:4200 și http://localhost:5174 arată aceleași ecrane și texte ca React.
+**Gata când:** `cd online-shop-client-angular && npm ci && npm run lint && npm test && npm run build && npx playwright test` verde; `curl -s http://localhost:4200/config.json` → cele trei adrese `http://localhost`; în browser, http://localhost:4200: catalogul se vede fără cont, „Autentificare” duce la Keycloak și înapoi.
 
 ## Ops
 
@@ -134,9 +117,9 @@ Aceleași ecrane, rute și texte ca la React, în `online-shop-client-angular/` 
 |---|---|
 | compose: mysql + api | `e80f3b0` |
 | variabilele de securitate și CORS pentru api | `a7810a6` |
-| compose: pgvector, ai, client | `76aed66` |
-| CI GitHub Actions (api, ai, client) | `ea861a9` |
-| CI și imagini: clienții Angular și Vue | `290a49c` |
+| compose: pgvector, ai, client Angular | `76aed66` |
+| CI GitHub Actions (api, ai, client Angular) | `ea861a9` |
+| CI și imagini: clientul Angular | `290a49c` |
 | CI: jobul `images` construiește fiecare imagine direct din Dockerfile-ul ei (`docker/build-push-action`, amd64 + arm64), fără `docker-compose.build.yaml` | `290a49c` |
 | `docker-compose.local.yaml`: doar infrastructura, pentru `api` și `ai` din IDE; nginx cu șablon (`API_UPSTREAM`, `AI_UPSTREAM`) | `cfafb72` |
 | nginx rezolvă `api`, `ai`, clienții, Keycloak, `oauth2-proxy` și Grafana la rulare (`resolver 127.0.0.11 valid=10s`, adresele în variabile `set $api_upstream …`): după ce un serviciu e recreat nu mai e nevoie de `nginx -s reload`, iar nginx pornește și cu un upstream încă oprit; în `docker-compose.local.yaml` `api` și `ai` rămân rezolvate la pornire (`local-upstreams.conf.template`), fiindcă `host.docker.internal` vine din `extra_hosts` | `b133131` |
@@ -147,7 +130,7 @@ Aceleași ecrane, rute și texte ca la React, în `online-shop-client-angular/` 
 
 - `docker compose up -d --wait` se termină cu cod `0`, iar `docker compose ps` arată `healthy` la `api`, `ai`, Keycloak, MySQL și pgvector (`api` și `ai` au healthcheck pe `/actuator/health`; `nginx` pornește după ele); `curl -s -o /dev/null -w '%{http_code}' http://localhost/api/products` → `200`;
 - `docker compose -f docker-compose.local.yaml config -q` → fără erori; cu infrastructura locală pornită și `api` / `ai` din IDE, `curl -s -o /dev/null -w '%{http_code}' http://localhost/api/products` → `200`.
-- după `docker compose up -d --force-recreate api ai client` (la fel după un `pull` care aduce imagini noi; serviciile pot primi alte adrese IP), fără `nginx -s reload`, în cel mult ~15 secunde: `curl -s -o /dev/null -w '%{http_code}' http://localhost/api/products` → `200`, `curl -s -o /dev/null -w '%{http_code}' -X POST http://localhost/mcp` → `401` (nu `502`), `probe-mcp.sh` listează uneltele;
+- după `docker compose up -d --force-recreate api ai client-angular` (la fel după un `pull` care aduce imagini noi; serviciile pot primi alte adrese IP), fără `nginx -s reload`, în cel mult ~15 secunde: `curl -s -o /dev/null -w '%{http_code}' http://localhost/api/products` → `200`, `curl -s -o /dev/null -w '%{http_code}' -X POST http://localhost/mcp` → `401` (nu `502`), `probe-mcp.sh` listează uneltele;
 - repornire: `docker inspect --format '{{.HostConfig.RestartPolicy.Name}}'` pe fiecare container al stivei → `unless-stopped` (la `tls-placeholder` `no`); după un `kill -9` pe procesul lui `api` sau `nginx` (nu `docker kill`: acela se socotește oprire manuală și nu repornește) containerul revine singur (`docker inspect --format '{{.RestartCount}}'` → `1`) și `curl -s -o /dev/null -w '%{http_code}' http://localhost/api/products` → `200` în cel mult ~15 secunde; după `docker compose stop` și pornirea containerelor de mână, `api` înaintea MySQL, stiva ajunge singură la `200` (`api` e repornit de politica de restart până vine baza);
 - `docker compose -f docker-compose.local.yaml up -d --wait mysql pgvector keycloak oauth2-proxy nginx` → cod `0` fără Grafana, Prometheus, Tempo, Loki, Alloy; `curl -s -o /dev/null -w '%{http_code}' http://localhost/realms/online-shop` → `200`.
 
@@ -221,7 +204,7 @@ Metrici, trace-uri și loguri într-un singur Grafana, cu login prin Keycloak.
 
 | Pas | Commit |
 |---|---|
-| `docker-compose.server.yaml`: adresele publice (`PUBLIC_HOST`, `REACT_HOST`, `ANGULAR_HOST`, `VUE_HOST`), nginx pe 443 cu hosturi separate pentru clienți, `/admin` și `master` refuzate, fără porturi publicate pentru MySQL, pgvector și clienți | `cfafb72` |
+| `docker-compose.server.yaml`: adresele publice (`PUBLIC_HOST`, `ANGULAR_HOST`), nginx pe 443 cu host separat pentru client, `/admin` și `master` refuzate, fără porturi publicate pentru MySQL, pgvector și client | `cfafb72` |
 | certificate Let's Encrypt: `certificate.sh obtain` / `renew` (certbot, webroot), certificat de pornire self-signed (`tls-placeholder`), `--staging` pentru probe | `cfafb72` |
 | `keycloak/set-public-urls.sh` (redirect URIs, web origins, post-logout pe adresele publice), `init-env.sh` (`.env` cu secrete generate) | `0aa7f9f` |
 | antete de securitate pe hosturile din varianta de server (`Strict-Transport-Security`, `X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`, cu `always`, fără dubluri cu cele ale `api`, `ai`, Keycloak și Grafana; paginile de iframe ale Keycloak rămân fără `X-Frame-Options`): `security-headers.conf.template` și `map`-urile din `server.conf.template`; în ambele variante doar `/` răspunde cu lista căilor, restul 404 | `59e81a0` |
@@ -232,14 +215,14 @@ Metrici, trace-uri și loguri într-un singur Grafana, cu login prin Keycloak.
 - `docker compose config -q` → fără erori; `docker compose up -d --wait` → cod `0`, `docker compose ps` arată publicate doar `80` și `443`;
 - `curl -sI http://shop.<ip-cu-liniuțe>.sslip.io/api/products` → `301` către `https://`; `curl -s https://shop.…/realms/online-shop/.well-known/openid-configuration | jq -r .issuer` → `https://shop.…/realms/online-shop`; `https://shop.…/api/products` → `200`; `https://shop.…/admin/` și `/realms/master` → `404`;
 - `bash certificate.sh obtain` → „nginx reloaded”, iar `echo | openssl s_client -connect shop.…:443 -servername shop.… | openssl x509 -noout -issuer` → emitentul Let's Encrypt; `bash keycloak/set-public-urls.sh` de trei ori → cod `0` și același rezultat;
-- antete: `curl -sI https://react.… | grep -iE '^(strict-transport|x-frame|x-content-type|referrer)'` → fiecare antet o singură dată (la fel pe `angular.`, `vue.`, pe `/config.json` și pe o cale inexistentă); `curl -sI https://shop.…/api/products` → antetele de la `api` (`X-Frame-Options: DENY`), fără dubluri, iar `Referrer-Policy` de la nginx; `https://shop.…/actuator`, `/metrics`, `/nonexistent` → `404`, `https://shop.…/` → `200`; `curl -sI https://shop.…/realms/online-shop/protocol/openid-connect/login-status-iframe.html` → fără `X-Frame-Options`;
+- antete: `curl -sI https://angular.… | grep -iE '^(strict-transport|x-frame|x-content-type|referrer)'` → fiecare antet o singură dată (la fel pe `/config.json` și pe o cale inexistentă); `curl -sI https://shop.…/api/products` → antetele de la `api` (`X-Frame-Options: DENY`), fără dubluri, iar `Referrer-Policy` de la nginx; `https://shop.…/actuator`, `/metrics`, `/nonexistent` → `404`, `https://shop.…/` → `200`; `curl -sI https://shop.…/realms/online-shop/protocol/openid-connect/login-status-iframe.html` → fără `X-Frame-Options`;
 - `bash certificate.sh renew --dry-run` se termină fără așteptare (`Congratulations, all simulated renewals succeeded` după `obtain`);
-- `https://react.…`, `https://angular.…`, `https://vue.…`: `config.json` cu adresele `https://shop.…`, login prin Keycloak și înapoi, catalogul se vede, reîncărcarea paginii păstrează sesiunea (silent check-sso, consola fără erori de `frame-ancestors` / `X-Frame-Options`), „Ieși din cont” încheie sesiunea; `https://shop.…/swagger-ui.html` → 302 către `/oauth2/start`, apoi Keycloak pe adresa publică; `probe-mcp.sh` cu `KEYCLOAK_URL=https://shop.…` și `MCP_URL=https://shop.…/mcp` → cele cinci unelte.
+- `https://angular.…`: `config.json` cu adresele `https://shop.…`, login prin Keycloak și înapoi, catalogul se vede, reîncărcarea paginii păstrează sesiunea (silent check-sso, consola fără erori de `frame-ancestors` / `X-Frame-Options`), „Ieși din cont” încheie sesiunea; `https://shop.…/swagger-ui.html` → 302 către `/oauth2/start`, apoi Keycloak pe adresa publică; `probe-mcp.sh` cu `KEYCLOAK_URL=https://shop.…` și `MCP_URL=https://shop.…/mcp` → cele cinci unelte.
 
 ## Suita cap-coadă (`online-shop-e2e`)
 
 | Pas | Commit |
 |---|---|
-| Playwright + TypeScript pe stiva reală (Keycloak real), pe orice țintă: `react`, `angular`, `vue` (aceleași teste), `ui` (Swagger, Grafana, cookie-uri), `api` (MCP, reguli de acces, expunere); conturi și produse `e2e-…`, șterse la final; teste doar-https sărite pe `http://localhost` | `5fd4b0d` |
+| Playwright + TypeScript pe stiva reală (Keycloak real), pe orice țintă: `angular`, `ui` (Swagger, Grafana, cookie-uri), `api` (MCP, reguli de acces, expunere); conturi și produse `e2e-…`, șterse la final; teste doar-https sărite pe `http://localhost` | `5fd4b0d` |
 
-**Gata când:** `cd online-shop-e2e && npm ci && npm run lint && npm run type-check` verzi; cu stiva pornită și `ADMIN_EMAIL` / `ADMIN_PASSWORD` setate, `npm test` → 122 de teste trecute și 8 sărite (3 asistent cu `ASSISTANT=off`, 5 doar-https) în aproximativ 45 de secunde; `SHOP_URL=https://shop.<ip-cu-liniuțe>.sslip.io` (și cele trei hosturi) rulează și testele doar-https (README, „Testele cap-coadă”).
+**Gata când:** `cd online-shop-e2e && npm ci && npm run lint && npm run type-check` verzi; cu stiva pornită și `ADMIN_EMAIL` / `ADMIN_PASSWORD` setate, `npm test` → 122 de teste trecute și 8 sărite (3 asistent cu `ASSISTANT=off`, 5 doar-https) în aproximativ 45 de secunde; `SHOP_URL=https://shop.<ip-cu-liniuțe>.sslip.io` (și hostul clientului) rulează și testele doar-https (README, „Testele cap-coadă”).

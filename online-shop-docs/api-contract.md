@@ -1,6 +1,6 @@
 # online-shop — contractul API
 
-Contractul dintre `online-shop-api`, `online-shop-ai` și clienții (`online-shop-client-react` 5173, `online-shop-client-angular` 4200, `online-shop-client-vue` 5174), toți cu adresele citite la pornire din `/config.json`. Backend-ul (API, AI, Keycloak) are o singură intrare, nginx pe `http://localhost` (portul 80); căile rămân cele de mai jos, nginx nu taie prefixe. JSON peste tot, erori ca `ProblemDetail`. Pe un server cu HTTPS aceleași căi merg pe `https://shop.<ip-cu-liniuțe>.sslip.io`, iar clienții pe `react.`, `angular.` și `vue.` (README, „Pe un server cu HTTPS”).
+Contractul dintre `online-shop-api`, `online-shop-ai` și clientul (`online-shop-client-angular` 4200), cu adresele citite la pornire din `/config.json`. Backend-ul (API, AI, Keycloak) are o singură intrare, nginx pe `http://localhost` (portul 80); căile rămân cele de mai jos, nginx nu taie prefixe. JSON peste tot, erori ca `ProblemDetail`. Pe un server cu HTTPS aceleași căi merg pe `https://shop.<ip-cu-liniuțe>.sslip.io`, iar clientul pe `angular.` (README, „Pe un server cu HTTPS”).
 
 ## Erori
 

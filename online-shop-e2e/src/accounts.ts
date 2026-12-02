@@ -35,7 +35,7 @@ export async function registerCustomer(label: string): Promise<Account> {
   const identity = newIdentity(label)
   const verifier = randomBytes(32).toString('base64url')
   const challenge = createHash('sha256').update(verifier).digest('base64url')
-  const redirectUri = `${env.react}/`
+  const redirectUri = `${env.angular}/`
   const context = await request.newContext({ ignoreHTTPSErrors: env.insecureTls })
   try {
     const registrationUrl =

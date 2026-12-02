@@ -38,9 +38,7 @@ export default defineConfig({
     locale: 'ro-RO',
   },
   projects: [
-    client('react', env.react),
     client('angular', env.angular),
-    client('vue', env.vue),
     {
       name: 'ui',
       testDir: './tests/ui',

@@ -1,6 +1,6 @@
 # online-shop-client-angular
 
-Clientul Angular 22 al magazinului: aceleași ecrane și rute ca `online-shop-client` (React). Autentificare prin Keycloak (redirect, PKCE), stare cu signals, Tailwind 4.
+Clientul Angular 22 al magazinului: catalog, formular produs, login și register, coș și comenzi, asistent. Autentificare prin Keycloak (redirect, PKCE), stare cu signals, Tailwind 4.
 
 ## Comenzi
 
