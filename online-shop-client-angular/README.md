@@ -50,6 +50,6 @@ src/app/
 ## Docker
 
 ```bash
-docker build -t agentic-online-shop-client-angular:2.0.0 .
-docker run --rm -p 4200:80 agentic-online-shop-client-angular:2.0.0
+docker build -t agentic-online-shop-client-angular:2.1.0 .
+docker run --rm -p 4200:80 agentic-online-shop-client-angular:2.1.0
 ```
