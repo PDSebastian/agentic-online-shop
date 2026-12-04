@@ -62,31 +62,42 @@ bash create-admin.sh <email> <parola> "<Nume Prenume>"
 
 ### Turul
 
-1. **Ca un client.** Pe http://localhost:4200 îți faci un cont, cauți un produs, îl pui în coș, plasezi comanda și o vezi în „Comenzile mele”.
-2. **Ca administrator.** Ieși, intri cu contul de admin: adaugi un produs, îl editezi, îl găsești filtrând pe categorie.
-3. **API-ul.** Pe http://localhost/swagger-ui.html (cu contul de admin) încerci `GET /api/products`; fără login aceeași rută din browser merge, `GET /api/orders` dă `401`.
-4. **O singură poartă.** `docker compose ps`: doar `nginx` publică porturi (80 și 4200); bazele și serviciile nu se văd din afară.
-5. **Urma unei cereri.**
+Te joci cu magazinul ca un cumpărător, apoi ca proprietarul lui.
 
-   ```bash
-   curl -si http://localhost/api/products | grep -i x-request-id
-   docker compose logs api | grep <id-ul primit>
-   ```
+1. **Îți faci cont.** Pe http://localhost:4200 apeși „Autentificare”, apoi „Register” și îți faci un cont de client.
+2. **Cumperi.** În „Catalog” cauți un produs, filtrezi pe categorie, treci prin pagini, deschizi un produs. Pui două produse în „Coș”, schimbi cantitatea, scoți unul, plasezi comanda. O găsești în „Comenzi”.
+   Ce ai văzut: magazinul ține minte coșul tău, iar comanda rămâne a ta; alt client nu o vede.
+3. **Încerci ce n-ai voie.** Ca client, deschizi http://localhost:4200/admin/products/new: magazinul nu te lasă.
+   Ce ai văzut: fiecare cont are un rol (client sau admin), iar magazinul decide ce poți face după rol.
+4. **Ești proprietarul.** Ieși și intri cu contul de admin: „Admin” → adaugi un produs nou, cu preț și categorie, îl editezi, îl cauți în catalog. Apoi intri iar ca client și îl cumperi.
+   Ce ai văzut: ce schimbă adminul apare imediat la toți clienții.
+5. **Întrebi asistentul.** „Asistent” (cu cheia ta, vezi mai jos): „ce monitoare aveți?”, „ce politică de retur aveți?”, „ce garanție au produsele?”, apoi întrebi de produsul pe care tocmai l-ai adăugat, și la final ceva din afara magazinului („cine a câștigat ultimul campionat mondial?”).
+   Ce ai văzut: asistentul răspunde doar din ce știe magazinul (catalogul și regulile lui) și arată de unde a luat răspunsul ([1], [2]); la o întrebare din afara magazinului spune că nu are informația.
+6. **Îl întrebi pe Claude despre magazin.** Cu Claude Code legat la magazin (vezi mai jos): „ce categorii are magazinul?”, „caută-mi un monitor”, „ce comenzi am?”.
+   Ce ai văzut: Claude folosește magazinul prin contul tău; vede doar ce ai voie tu să vezi și nu poate cumpăra sau schimba nimic.
+7. **Te uiți la magazin din spate, în Grafana.** http://localhost/grafana/, cu contul de admin → „Dashboards” → „Online Shop - servicii”:
+   - „Cereri pe secundă”: faci câteva click-uri în magazin și vezi graficul urcând;
+   - „Latență p95 pe rută”: care pagini răspund mai greu;
+   - „Erori 5xx pe secundă”: ar trebui să stea pe zero;
+   - „Loguri”: ce a scris magazinul cât te-ai jucat. Sus alegi serviciul: `api` pentru magazin, `ai` pentru asistent.
 
-   Același id apare în răspuns și în log.
-6. **Monitorizarea.** Pe http://localhost/grafana/ (admin), dashboard-ul „Online Shop - servicii”: cererile pe care tocmai le-ai făcut, latența, logurile.
-7. **De unde vin uneltele tale.** `online-shop-docs/FEATURES.md` dă commit-ul din spatele fiecărui feature. Alegi unul și îl citești:
+   Apoi „Explore” → sursa „Loki” → „Code” → `{service_name="online-shop-api"}` → „Run query”: toate logurile magazinului. Cauți în ele un cuvânt: după ce cauți „monitor” în catalog, `{service_name="online-shop-api"} |= "monitor"` găsește căutarea ta.
 
-   ```bash
-   cd ..
-   git show --stat <commit>
-   ```
+   Ce ai văzut: tot ce ai făcut în magazin a lăsat urme; din ele afli cât de încărcat e magazinul, ce e lent și ce s-a stricat, fără să întrebi utilizatorii.
 
-   De aici își scoate agentul skill-urile, în pașii din fișa ta (`agentic-docs/PASI.md`).
+#### Ce face magazinul, pe scurt
+
+După tur ar trebui să poți spune, cu cuvintele tale:
+
+- cine poate face ce: vizitatorul vede catalogul, clientul cumpără și își vede comenzile, adminul schimbă catalogul;
+- unde stau conturile: într-un loc separat de magazin (pagina de login nu e a magazinului);
+- ce știe asistentul și ce nu știe;
+- ce poate face Claude în magazin în numele tău și ce nu poate;
+- unde te uiți când magazinul merge greu sau dă erori.
 
 ### Asistentul, cu cheia ta
 
-Asistentul răspunde la întrebări despre magazin (RAG pe documentele din `online-shop-docs/`, plus uneltele MCP). Fiecare întrebare e un apel plătit din cheia ta Anthropic.
+Asistentul răspunde la întrebări despre magazin din catalog și din documentele din `online-shop-docs/knowledge/` (RAG). Fiecare întrebare e un apel plătit din cheia ta Anthropic.
 
 1. În `online-shop-ops/.env`:
 
@@ -102,7 +113,7 @@ Asistentul răspunde la întrebări despre magazin (RAG pe documentele din `onli
    docker compose up -d --wait ai
    ```
 
-3. Pe http://localhost:4200, logat, „Asistent”: întrebi „ce monitoare aveți?” sau „ce politică de retur aveți?”.
+3. Pe http://localhost:4200, logat, „Asistent”: vezi pasul 5 din tur.
 
 nginx lasă cel mult 20 de întrebări pe minut de la aceeași adresă (plus o rafală de 10); peste ele primești `429`.
 
